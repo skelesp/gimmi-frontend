@@ -44,4 +44,10 @@ describe('Notifications', () => {
         service.showNotification('x', 'success', 'Welkom');
         expect(lastToast().caption).toBe('Welkom');
     });
+
+    it('passes a button such as "Ongedaan maken" on to the toast', () => {
+        const action = { label: 'Ongedaan maken', run: (): void => undefined };
+        service.showNotification('Toegevoegd', 'success', undefined, action);
+        expect(vi.mocked(toaster.open).mock.lastCall[0]).toEqual({ text: 'Toegevoegd', caption: 'Gelukt!!', type: 'success', action });
+    });
 });

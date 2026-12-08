@@ -1,0 +1,21 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.offcanvas-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.dock {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
+  font-size: 14px;
+}

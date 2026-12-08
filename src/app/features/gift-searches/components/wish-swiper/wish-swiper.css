@@ -1,0 +1,134 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stack {
+  position: relative;
+  min-height: 380px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.card-wish {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 12px;
+  background: var(--bs-body-bg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.card-wish.below {
+  transform: scale(.95) translateY(8px);
+  opacity: .6;
+}
+
+.card-wish.top {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .12);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+  transition: transform .2s ease-out;
+}
+
+.card-wish.top.dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 8px 0 0;
+}
+
+.price {
+  font-weight: 700;
+  margin: 0;
+}
+
+.others {
+  font-size: 13px;
+  color: var(--bs-secondary-color);
+  margin: 0;
+}
+
+.more {
+  margin-top: auto;
+  font-size: 14px;
+}
+
+.stamp {
+  position: absolute;
+  top: 16px;
+  padding: 2px 10px;
+  border: 3px solid;
+  border-radius: 6px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: var(--bs-body-bg);
+}
+
+.stamp.add {
+  left: 16px;
+  color: var(--bs-success);
+}
+
+.stamp.hide {
+  right: 16px;
+  color: var(--bs-secondary-color);
+}
+
+.done {
+  color: var(--bs-secondary-color);
+  text-align: center;
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.round {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-body-bg);
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.round.undo {
+  width: 44px;
+  height: 44px;
+  font-size: 16px;
+  align-self: center;
+  color: var(--bs-secondary-color);
+}
+
+.round.hide {
+  color: var(--bs-secondary-color);
+}
+
+.round.add {
+  color: #fff;
+  background: var(--bs-danger);
+  border-color: var(--bs-danger);
+}
+
+.round:disabled {
+  opacity: .4;
+}

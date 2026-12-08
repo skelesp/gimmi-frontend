@@ -3,7 +3,7 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { Schema } from '../../core/api/api-types';
-import { GiftSearch, GiftSearchDraft } from './gift-search';
+import { GiftIdea, GiftSearch, GiftSearchDraft, OwnIdeaDraft, WishFilter } from './gift-search';
 
 /**
  * Gift searches of API v2 (epic 1401). Only participants see a search: the recipient gets 404 on every path,
@@ -42,5 +42,65 @@ export class GiftSearchesData {
       const id = personId();
       return id ? { query: { receiverId: id } } : undefined;
     });
+  }
+
+  /** The shortlist, sorted by the server (votes, then order of adding). */
+  ideas(giftSearchId: () => string | null | undefined): HttpResourceRef<Schema<'GiftIdeaPage'> | undefined> {
+    return this.api.resource('/gift-searches/{giftSearchId}/ideas', () => {
+      const id = giftSearchId();
+      return id ? { path: { giftSearchId: id } } : undefined;
+    });
+  }
+
+  /**
+   * The recipient's wishes as seen from the search: `to-review` (not on the shortlist, not hidden by the viewer),
+   * `hidden` ("Niet nu") or `reserved` (elsewhere). One page of 100 is enough for a wish list.
+   */
+  wishes(giftSearchId: () => string | null | undefined, filter: WishFilter): HttpResourceRef<Schema<'GiftSearchWishPage'> | undefined> {
+    return this.api.resource('/gift-searches/{giftSearchId}/wishes', () => {
+      const id = giftSearchId();
+      return id ? { path: { giftSearchId: id }, query: { filter, limit: 100 } } : undefined;
+    });
+  }
+
+  /** Puts a wish of the recipient on the shortlist. */
+  addWish(giftSearchId: string, wishId: string): Observable<GiftIdea> {
+    return this.api.post('/gift-searches/{giftSearchId}/ideas', { path: { giftSearchId }, body: { wishId } });
+  }
+
+  /** Puts an own idea on the shortlist; it never appears on the recipient's list. */
+  addOwnIdea(giftSearchId: string, draft: OwnIdeaDraft): Observable<GiftIdea> {
+    const body: Schema<'GiftIdeaCreate'> = { title: draft.title };
+    if (draft.priceCents !== null) body.price = { amount: draft.priceCents, currency: 'EUR' };
+    if (draft.url) body.url = draft.url;
+    return this.api.post('/gift-searches/{giftSearchId}/ideas', { path: { giftSearchId }, body });
+  }
+
+  /** Takes an idea off the shortlist; a wish is back in the wish list of the search. */
+  removeIdea(giftSearchId: string, ideaId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/ideas/{ideaId}', { path: { giftSearchId, ideaId } });
+  }
+
+  /** Thumbs up (`1`) or down (`-1`); returns the idea with the new counters. */
+  vote(giftSearchId: string, ideaId: string, value: 1 | -1): Observable<GiftIdea> {
+    return this.api.put('/gift-searches/{giftSearchId}/ideas/{ideaId}/vote', { path: { giftSearchId, ideaId }, body: { value } });
+  }
+
+  withdrawVote(giftSearchId: string, ideaId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/ideas/{ideaId}/vote', { path: { giftSearchId, ideaId } });
+  }
+
+  /** "Niet nu": hides the wish for the viewer only. */
+  hideWish(giftSearchId: string, wishId: string): Observable<void> {
+    return this.api.put('/gift-searches/{giftSearchId}/hidden-wishes/{wishId}', { path: { giftSearchId, wishId } });
+  }
+
+  unhideWish(giftSearchId: string, wishId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/hidden-wishes/{wishId}', { path: { giftSearchId, wishId } });
+  }
+
+  /** Adds someone who searches along: a person on Gimmi, or an address (an invitation by mail). */
+  invite(giftSearchId: string, who: { personId: string } | { email: string }): Observable<Schema<'GiftSearchParticipant'>> {
+    return this.api.post('/gift-searches/{giftSearchId}/participants', { path: { giftSearchId }, body: who });
   }
 }

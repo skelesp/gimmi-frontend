@@ -1,0 +1,40 @@
+<div class="stack">
+  @if (current(); as wish) {
+    @if (next(); as below) {
+      <div class="card-wish below" aria-hidden="true">
+        <gimmi-thumb [image]="below.image" [size]="220" />
+      </div>
+    }
+    <article class="card-wish top" [class.dragging]="dragging()" [style.transform]="'translateX(' + offset() + 'px) rotate(' + offset() / 20 + 'deg)'"
+      (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)" (pointerup)="pointerUp()" (pointercancel)="pointerUp()"
+      [attr.aria-label]="wish.title">
+      @if (hint() === 'add') { <span class="stamp add">Shortlist</span> }
+      @if (hint() === 'hide') { <span class="stamp hide">Niet nu</span> }
+      <gimmi-thumb [image]="wish.image" [size]="220" />
+      <h3 class="title">{{ wish.title }}</h3>
+      @if (wish.price) {
+        <p class="price">{{ wish.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</p>
+      }
+      @if (others(); as others) {
+        <p class="others">{{ others }}</p>
+      }
+      <a class="more" [routerLink]="['/wishes', wish.id]" (click)="leave.emit()">Meer over deze wens</a>
+    </article>
+  } @else if (session.wishesLoading()) {
+    <div class="spinner-border text-danger" role="status"><span class="visually-hidden">Laden...</span></div>
+  } @else {
+    <p class="done">Je bekeek alle wensen van {{ session.recipientFirstName() }}.</p>
+  }
+</div>
+
+<div class="actions">
+  <button type="button" class="round hide" aria-label="Niet nu" [disabled]="!current() || session.busy()" (click)="hide()">
+    <fa-icon [icon]="icons.hide"></fa-icon>
+  </button>
+  <button type="button" class="round undo" aria-label="Terug" [disabled]="!session.lastStep() || session.busy()" (click)="undo()">
+    <fa-icon [icon]="icons.undo"></fa-icon>
+  </button>
+  <button type="button" class="round add" aria-label="Op de shortlist" [disabled]="!current() || session.busy()" (click)="add()">
+    <fa-icon [icon]="icons.add"></fa-icon>
+  </button>
+</div>

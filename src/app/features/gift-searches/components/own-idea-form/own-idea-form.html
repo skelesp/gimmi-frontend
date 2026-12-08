@@ -1,0 +1,38 @@
+<form novalidate (submit)="save($event)">
+  <div class="modal-header">
+    <h2 class="modal-title h5">Eigen cadeau-idee</h2>
+    <button type="button" class="btn-close" aria-label="Sluiten" (click)="modal.dismiss()"></button>
+  </div>
+  <div class="modal-body">
+    <div class="mb-3">
+      <label class="form-label" for="ideaTitle">Wat?</label>
+      <input id="ideaTitle" type="text" class="form-control" autocomplete="off" placeholder="Bijvoorbeeld een workshop pottenbakken"
+        [formField]="ideaForm.title">
+      @if (ideaForm.title().touched() && ideaForm.title().invalid()) {
+        <small class="text-danger d-block">{{ ideaForm.title().errors()[0].message }}</small>
+      }
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="ideaPrice">Ongeveer hoeveel? <span class="text-muted">(optioneel)</span></label>
+      <div class="input-group">
+        <span class="input-group-text">€</span>
+        <input id="ideaPrice" type="text" inputmode="decimal" class="form-control" autocomplete="off" [formField]="ideaForm.price">
+      </div>
+      @if (ideaForm.price().touched() && ideaForm.price().invalid()) {
+        <small class="text-danger d-block">{{ ideaForm.price().errors()[0].message }}</small>
+      }
+    </div>
+    <div class="mb-3">
+      <label class="form-label" for="ideaUrl">Link <span class="text-muted">(optioneel)</span></label>
+      <input id="ideaUrl" type="url" inputmode="url" class="form-control" autocomplete="off" [formField]="ideaForm.url">
+      @if (ideaForm.url().touched() && ideaForm.url().invalid()) {
+        <small class="text-danger d-block">{{ ideaForm.url().errors()[0].message }}</small>
+      }
+    </div>
+    <p class="form-text mb-0">Alleen de deelnemers zien dit idee. Het komt niet op de lijst van {{ recipientFirstName() }}.</p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-secondary" (click)="modal.dismiss()">Annuleer</button>
+    <button type="submit" class="btn btn-danger" [disabled]="saving()">Op de shortlist</button>
+  </div>
+</form>

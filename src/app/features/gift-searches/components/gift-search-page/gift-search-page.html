@@ -6,39 +6,54 @@
 
 @if (search(); as search) {
   <div class="gift-search">
-    <header class="mb-3">
-      <h1 class="h3 mb-1">{{ title() }}</h1>
-      <p class="text-muted mb-0">
-        Afgeven op {{ search.handoverDate | date: 'dd/MM/yyyy' }}
-        @if (search.budget) {
-          · budget {{ search.budget | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}
-        }
-      </p>
+    <header class="head">
+      <button type="button" class="icon-button back" aria-label="Terug" (click)="back()">
+        <fa-icon [icon]="icons.back"></fa-icon>
+      </button>
+      <div class="head-text">
+        <h1 class="h4 mb-0">{{ title() }}</h1>
+        <p class="text-muted mb-0">
+          Afgeven op {{ search.handoverDate | date: 'd/M/yyyy' }} · {{ countdown() }}
+          @if (search.budget) {
+            · budget {{ search.budget | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}
+          }
+        </p>
+      </div>
     </header>
 
-    <section class="mb-3" aria-labelledby="participants-label">
-      <h2 class="section-label" id="participants-label">Wie zoekt mee</h2>
-      <ul class="participants list-unstyled">
+    <section class="participants-row" aria-labelledby="participants-label">
+      <h2 class="visually-hidden" id="participants-label">Wie zoekt mee</h2>
+      <ul class="avatars list-unstyled">
         @for (participant of search.participants; track participant.id) {
-          <li class="participant" [class.invited]="participant.status === 'invited'">
-            <span class="avatar" aria-hidden="true">{{ initials(participant) }}</span>
-            <span>
-              {{ participantName(participant) }}
-              @if (participant.id === search.viewer.participantId) {
-                <span class="text-muted">(jij)</span>
-              }
-              @if (participant.status === 'invited') {
-                <span class="text-muted">· uitgenodigd</span>
-              }
+          <li class="avatar" [class.invited]="participant.status === 'invited'"
+            [title]="name(participant) + (participant.id === search.viewer.participantId ? ' (jij)' : '') + (participant.status === 'invited' ? ' · uitgenodigd' : '')">
+            <span aria-hidden="true">{{ initials(participant) }}</span>
+            <span class="visually-hidden">
+              {{ name(participant) }}@if (participant.id === search.viewer.participantId) { (jij)}@if (participant.status === 'invited') { · uitgenodigd}
             </span>
           </li>
         }
       </ul>
+      <span class="text-muted small">{{ participantSummary() }}</span>
+      @if (search.viewer.can.invite) {
+        <button type="button" class="btn btn-link btn-sm ms-auto" (click)="invite()">
+          <fa-icon [icon]="icons.invite"></fa-icon> Uitnodigen
+        </button>
+      }
     </section>
 
-    <section aria-labelledby="shortlist-label">
-      <h2 class="section-label" id="shortlist-label">Shortlist</h2>
-      <p class="text-muted">Nog niets op de shortlist.</p>
-    </section>
+    <gimmi-phase-steps [phase]="search.phase" />
+
+    <div class="columns">
+      @if (search.viewer.can.addIdea) {
+        <section class="wishes d-none d-lg-block" aria-labelledby="wishes-label">
+          <h2 class="section-label" id="wishes-label">Wenslijst van {{ session.recipientFirstName() }}</h2>
+          <gimmi-wish-list [grid]="true" />
+        </section>
+      }
+      <div class="shortlist-column">
+        <gimmi-shortlist (openWishes)="openWishes()" />
+      </div>
+    </div>
   </div>
 }

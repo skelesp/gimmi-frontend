@@ -114,6 +114,7 @@ describe('NewGiftSearch', () => {
         participants: []
       });
       expect(router.navigate).toHaveBeenCalledWith(['/gifts', 'gs9']);
+      expect(notifications.showNotification).toHaveBeenCalledWith('Zoektocht aangemaakt. Begin je shortlist.', 'success');
     });
 
     it('occasion and date are required; nothing is sent without them', async () => {

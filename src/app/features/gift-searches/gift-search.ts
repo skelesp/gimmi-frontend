@@ -1,9 +1,50 @@
 import type { Schema } from 'src/app/core/api/api-types';
+import type { Wish } from '../wishes/wish';
 
 export type GiftSearch = Schema<'GiftSearch'>;
 export type GiftSearchSummary = Schema<'GiftSearchSummary'>;
 export type GiftSearchPhase = Schema<'GiftSearchPhase'>;
 export type Occasion = Schema<'Occasion'>;
+export type GiftIdea = Schema<'GiftIdea'>;
+export type GiftSearchParticipant = Schema<'GiftSearchParticipant'>;
+export type WishFilter = 'to-review' | 'hidden' | 'reserved';
+
+/** What the window "Eigen cadeau-idee" gives. */
+export interface OwnIdeaDraft {
+  title: string;
+  /** In cents, or `null` without a price. */
+  priceCents: number | null;
+  /** `null` without a link. */
+  url: string | null;
+}
+
+/** Days from today (local) to a `yyyy-mm-dd` date; negative when it has passed. */
+export function daysUntil(date: string, today = new Date()): number {
+  const [year, month, day] = date.split('-').map(Number);
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.UTC(year, month - 1, day) - start) / 86_400_000);
+}
+
+/** "nog 69 dagen", "morgen", "vandaag", or "3 dagen geleden". */
+export function daysUntilText(date: string, today = new Date()): string {
+  const days = daysUntil(date, today);
+  if (days === 0) return 'vandaag';
+  if (days === 1) return 'morgen';
+  if (days > 1) return `nog ${days} dagen`;
+  return days === -1 ? 'gisteren' : `${-days} dagen geleden`;
+}
+
+/** The name of a participant: the person, or the address of someone who is invited. */
+export function participantName(participant: GiftSearchParticipant): string {
+  return participant.person ? `${participant.person.firstName} ${participant.person.lastName}` : (participant.email ?? '');
+}
+
+/** Initials for the avatar of a participant. */
+export function participantInitials(participant: GiftSearchParticipant): string {
+  return participant.person
+    ? `${participant.person.firstName[0]}${participant.person.lastName[0]}`
+    : (participant.email ?? '?')[0].toUpperCase();
+}
 
 /** The occasions of the contract with their label, in the order of the select (reservation and gift search). */
 export const occasionOptions: readonly { value: Occasion; label: string }[] = [
@@ -71,3 +112,16 @@ export function eurosToCents(text: string): number | null {
   if (!/^\d+([.,]\d{1,2})?$/.test(trimmed)) return null;
   return Math.round(Number(trimmed.replace(',', '.')) * 100);
 }
+
+/**
+ * "ook op de shortlist van 2 andere zoektochten": the wish is being considered elsewhere. `null` when it is not, and for
+ * the recipient (the server leaves the count out for them).
+ */
+export function otherSearchesText(wish: Pick<Wish, 'viewer'>): string | null {
+  const count = wish.viewer?.giftSearchCount ?? 0;
+  if (count < 1) return null;
+  return `ook op de shortlist van ${count} andere ${count === 1 ? 'zoektocht' : 'zoektochten'}`;
+}
+
+/** The MIME type of a wish dragged from the wish list onto the shortlist (desktop). */
+export const wishDragType = 'application/x-gimmi-wish';

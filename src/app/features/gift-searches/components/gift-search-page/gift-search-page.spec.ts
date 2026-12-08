@@ -1,24 +1,34 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
+import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
 
 import { ApiProblem } from 'src/app/core/api/api-problem';
 import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
-import { fakeResource } from 'src/app/core/api/resource.testing';
-import { GiftSearch } from '../../gift-search';
-import { GiftSearchesData } from '../../gift-searches-data';
-import { giftSearch } from '../../gift-search.testing';
+import { GiftSearchSession } from '../../gift-search-session';
+import { daysUntilText } from '../../gift-search';
+import { fakeSession, giftSearch } from '../../gift-search.testing';
+import { InviteForm } from '../invite-form/invite-form';
+import { WishPanel } from '../wish-panel/wish-panel';
 import { GiftSearchPage } from './gift-search-page';
 
-// The page of a gift search (sc-3639; the shortlist follows in sc-3644).
+// The page of a gift search (sc-3639, with the shortlist of sc-3644).
 describe('GiftSearchPage', () => {
   let fixture: ComponentFixture<GiftSearchPage>;
-  let resource: ReturnType<typeof fakeResource<GiftSearch>>;
-  let searchFn: ReturnType<typeof vi.fn>;
+  let session: ReturnType<typeof fakeSession>;
   let problems: { show: ReturnType<typeof vi.fn> };
+  let modals: { open: ReturnType<typeof vi.fn> };
+  let offcanvas: { open: ReturnType<typeof vi.fn> };
+  let location: { back: ReturnType<typeof vi.fn> };
 
   function el(): HTMLElement { return fixture.nativeElement; }
+  function text(selector: string): string { return el().querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim() ?? ''; }
+  function button(name: string): HTMLButtonElement | undefined {
+    return Array.from(el().querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent.trim() === name || b.getAttribute('aria-label') === name);
+  }
 
   async function show() {
     fixture = TestBed.createComponent(GiftSearchPage);
@@ -26,54 +36,95 @@ describe('GiftSearchPage', () => {
   }
 
   beforeEach(async () => {
-    resource = fakeResource<GiftSearch>();
-    searchFn = vi.fn().mockName('GiftSearchesData.search').mockReturnValue(resource.ref);
+    session = fakeSession(giftSearch());
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
+    modals = { open: vi.fn().mockName('NgbModal.open') };
+    offcanvas = { open: vi.fn().mockName('NgbOffcanvas.open') };
+    location = { back: vi.fn().mockName('Location.back') };
     await TestBed.configureTestingModule({
       imports: [GiftSearchPage],
       providers: [
-        { provide: GiftSearchesData, useValue: { search: searchFn } },
+        provideRouter([]),
         { provide: ProblemNotifier, useValue: problems },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ giftSearchId: 'gs1' })) } }
+        { provide: NgbModal, useValue: modals },
+        { provide: NgbOffcanvas, useValue: offcanvas },
+        { provide: Location, useValue: location },
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ giftSearchId: 'gs7' })) } }
       ]
-    }).compileComponents();
+    }).overrideComponent(GiftSearchPage, { set: { providers: [{ provide: GiftSearchSession, useValue: session }] } }).compileComponents();
   });
 
-  it('reads the search of the route', async () => {
+  it('gives the session the search of the route', async () => {
     await show();
-    expect((searchFn.mock.calls[0][0] as () => string)()).toBe('gs1');
+    expect(session.id()).toBe('gs7');
   });
 
   it('while it loads: a spinner', async () => {
-    resource.loading.set(true);
+    session.searchFake.value.set(undefined);
+    session.searchFake.loading.set(true);
     await show();
     expect(el().querySelector('.spinner-border')).toBeTruthy();
   });
 
-  it('shows occasion and recipient, the date, the budget and who searches along', async () => {
-    resource.value.set(giftSearch({
+  it('shows occasion and recipient, the date with the days left, the budget and who searches along', async () => {
+    session.searchFake.value.set(giftSearch({
       participants: [
         ...giftSearch().participants,
         { id: 'pa2', person: null, email: 'tom@example.com', status: 'invited', role: 'member', joinedAt: null }
       ]
     }));
     await show();
-    expect(el().querySelector('h1').textContent.trim()).toBe('Verjaardag · Jan Peeters');
-    expect(el().textContent).toContain('Afgeven op 14/02/2027');
-    expect(el().textContent).toContain('€200');
-    const participants = Array.from(el().querySelectorAll('.participant')).map(li => li.textContent.replace(/\s+/g, ' ').trim());
-    expect(participants).toEqual(['SG Sofie Gever (jij)', 'T tom@example.com · uitgenodigd']);
+    expect(text('h1')).toBe('Verjaardag · Jan Peeters');
+    expect(text('.head-text p')).toBe(`Afgeven op 14/2/2027 · ${daysUntilText('2027-02-14')} · budget €200`);
+    const avatars = Array.from(el().querySelectorAll('.avatar .visually-hidden')).map(span => span.textContent.replace(/\s+/g, ' ').trim());
+    expect(avatars).toEqual(['Sofie Gever (jij)', 'tom@example.com · uitgenodigd']);
+    expect(el().querySelector('.avatar.invited')).toBeTruthy();
+    expect(text('.participants-row')).toContain('1 mee, 1 uitgenodigd');
+    expect(el().querySelector('gimmi-phase-steps')).toBeTruthy();
     expect(TestBed.inject(Title).getTitle()).toContain('Verjaardag · Jan Peeters');
   });
 
-  it('without a budget: no budget in the header', async () => {
-    resource.value.set(giftSearch({ budget: null }));
+  it('without a budget and alone: no budget, "1 mee"', async () => {
+    session.searchFake.value.set(giftSearch({ budget: null }));
     await show();
-    expect(el().textContent).not.toContain('budget');
+    expect(text('.head-text p')).not.toContain('budget');
+    expect(text('.participants-row')).toContain('1 mee');
+    expect(text('.participants-row')).not.toContain('uitgenodigd');
+  });
+
+  it('back: to the previous page', async () => {
+    await show();
+    button('Terug')!.click();
+    expect(location.back).toHaveBeenCalled();
+  });
+
+  it('"Uitnodigen" opens the window, with the session of the page', async () => {
+    await show();
+    button('Uitnodigen')!.click();
+    expect(modals.open).toHaveBeenCalledWith(InviteForm, expect.objectContaining({ injector: expect.anything() }));
+    const injector = modals.open.mock.lastCall![1].injector;
+    expect(injector.get(GiftSearchSession)).toBe(session);
+  });
+
+  it('without the right to invite or add: no "Uitnodigen" and no wish list next to the shortlist', async () => {
+    const search = giftSearch();
+    session.searchFake.value.set({ ...search, viewer: { ...search.viewer, can: { ...search.viewer.can, invite: false, addIdea: false } } });
+    await show();
+    expect(button('Uitnodigen')).toBeUndefined();
+    expect(el().querySelector('gimmi-wish-list')).toBeNull();
+    expect(el().querySelector('gimmi-shortlist')).toBeTruthy();
+  });
+
+  it('"Uit de wenslijst" opens the wish list from below', async () => {
+    await show();
+    expect(el().querySelector('gimmi-wish-list')).toBeTruthy();
+    button('Uit de wenslijst')!.click();
+    expect(offcanvas.open).toHaveBeenCalledWith(WishPanel, expect.objectContaining({ position: 'bottom', panelClass: 'wish-panel' }));
   });
 
   it('404 (no participant, or the recipient): "niet gevonden" without a toast', async () => {
-    resource.error.set(new Error('failed', { cause: new ApiProblem({ status: 404, code: 'not-found' }) }));
+    session.searchFake.value.set(undefined);
+    session.searchFake.error.set(new Error('failed', { cause: new ApiProblem({ status: 404, code: 'not-found' }) }));
     await show();
     expect(el().querySelector('ngb-alert').textContent).toContain('We vonden deze zoektocht niet.');
     expect(problems.show).not.toHaveBeenCalled();
@@ -81,8 +132,19 @@ describe('GiftSearchPage', () => {
 
   it('another error: a toast', async () => {
     const problem = new ApiProblem({ status: 503, code: 'unavailable' });
-    resource.error.set(problem);
+    session.searchFake.value.set(undefined);
+    session.searchFake.error.set(problem);
     await show();
     expect(problems.show).toHaveBeenCalledWith(problem);
+  });
+
+  it('an error without a problem goes to the console', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    session.searchFake.value.set(undefined);
+    session.searchFake.error.set(new Error('offline'));
+    await show();
+    expect(consoleError).toHaveBeenCalled();
+    expect(problems.show).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 });

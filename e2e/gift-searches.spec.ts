@@ -1,14 +1,17 @@
 import { test, expect } from '@playwright/test';
-import { clearGiftSearches, smokeAccounts } from './helpers/api';
+import { addWish, clearGiftSearches, clearWishes, smokeAccounts } from './helpers/api';
 import { Account, login, newUserPage } from './helpers/flows';
 
-// Gift searches (epic 1401): starting one from someone else's list (sc-3639), and the recipient sees nothing of it.
-// No participants and no recipient without an account, so no mail goes out. The fixed smoke accounts (sc-3283);
-// afterAll removes the search again (also `npm run e2e:cleanup`).
+// Gift searches (epic 1401): starting one from someone else's list (sc-3639), the recipient sees nothing of it, and the
+// shortlist (sc-3644). No participants and no recipient without an account, so no mail goes out. Voting needs two
+// participants and is covered by the unit tests. The fixed smoke accounts (sc-3283); afterAll removes the search and
+// the wishes again (also `npm run e2e:cleanup`).
 
 const owner: Account = { ...smokeAccounts.owner };
 const giver: Account = { ...smokeAccounts.giver };
 let searchUrl = '';
+const wishA = 'Smoke wandelschoenen';
+const wishB = 'Smoke regenjas';
 
 function inDays(days: number): string {
   const d = new Date();
@@ -22,10 +25,14 @@ test.describe('gift searches', () => {
   test.beforeAll(async () => {
     await clearGiftSearches(giver);
     await clearGiftSearches(owner);
+    await clearWishes(owner);
+    await addWish(owner, wishA, 89);
+    await addWish(owner, wishB, 120);
   });
 
   test.afterAll(async () => {
     await clearGiftSearches(giver);
+    await clearWishes(owner);
   });
 
   test('a giver starts a search from the list of the owner', async ({ browser }) => {
@@ -45,7 +52,8 @@ test.describe('gift searches', () => {
     await expect(page).toHaveURL(/\/gifts\/[0-9a-f]{24}$/);
     searchUrl = new URL(page.url()).pathname;
     await expect(page.locator('h1')).toHaveText(`Verjaardag · ${owner.firstName} ${owner.lastName}`);
-    await expect(page.locator('.participant')).toContainText(`${giver.firstName} ${giver.lastName} (jij)`);
+    await expect(page.locator('.avatar')).toContainText(`${giver.firstName} ${giver.lastName} (jij)`);
+    await expect(page.getByText('Zoektocht aangemaakt. Begin je shortlist.')).toBeVisible();
 
     // Back on the list: the way to the running search.
     await page.goto(`/people/${owner.id}`);
@@ -64,6 +72,88 @@ test.describe('gift searches', () => {
     await page.goto(searchUrl);
     await expect(page.getByText('We vonden deze zoektocht niet.')).toBeVisible();
     await expect(page.locator('h1')).toHaveCount(0);
+    await context.close();
+  });
+
+  test('the giver builds the shortlist on a large screen', async ({ browser }) => {
+    const { context, page } = await newUserPage(browser);
+    await login(page, giver);
+    await page.goto(searchUrl);
+
+    const wishes = page.locator('gimmi-wish-list');
+    const shortlist = page.locator('gimmi-shortlist');
+    await expect(wishes.getByRole('tab', { name: 'Nog te bekijken · 2' })).toBeVisible();
+    await expect(shortlist).toContainText('Nog niets op de shortlist.');
+
+    // A wish on the shortlist, and undone with the toast.
+    await wishes.getByRole('button', { name: `${wishA} op de shortlist` }).click();
+    await expect(shortlist.locator('.tile')).toHaveCount(1);
+    await expect(shortlist.locator('.tile')).toContainText('€89.00');
+    await page.getByRole('button', { name: 'Ongedaan maken' }).click();
+    await expect(shortlist.locator('.tile')).toHaveCount(0);
+    await expect(wishes.getByRole('tab', { name: 'Nog te bekijken · 2' })).toBeVisible();
+
+    // Again, and the other wish "Niet nu", then back.
+    await wishes.getByRole('button', { name: `${wishA} op de shortlist` }).click();
+    await expect(shortlist.locator('.tile')).toHaveCount(1);
+    await wishes.getByRole('button', { name: `${wishB}: niet nu` }).click();
+    await wishes.getByRole('tab', { name: 'Niet nu · 1' }).click();
+    await wishes.getByRole('button', { name: 'Terugzetten' }).click();
+    await wishes.getByRole('tab', { name: 'Nog te bekijken · 1' }).click();
+    await expect(wishes.getByText(wishB)).toBeVisible();
+
+    // An own idea; only participants see it.
+    await shortlist.getByRole('button', { name: 'Eigen idee' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText(`Het komt niet op de lijst van ${owner.firstName}.`);
+    await dialog.getByLabel('Wat?').fill('Smoke workshop pottenbakken');
+    await dialog.getByLabel('Ongeveer hoeveel?').fill('45');
+    await dialog.getByRole('button', { name: 'Op de shortlist' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(shortlist.locator('.tile')).toHaveCount(2);
+    await expect(shortlist.locator('.tile').filter({ hasText: 'Smoke workshop pottenbakken' })).toContainText('Eigen idee');
+    await expect(shortlist).toContainText('samen €134');
+
+    // Alone in the search: no thumbs yet.
+    await expect(shortlist.getByRole('button', { name: /Duim omhoog/ })).toHaveCount(0);
+
+    // "Idee bekijken" and off the shortlist.
+    await shortlist.getByRole('button', { name: `${wishA} bekijken` }).click();
+    await expect(dialog).toContainText(`Van de wenslijst van ${owner.firstName}`);
+    await expect(dialog).toContainText('Op de shortlist gezet door jou');
+    await dialog.getByRole('button', { name: 'Van de shortlist' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(shortlist.locator('.tile')).toHaveCount(1);
+    await context.close();
+  });
+
+  test('on a phone the wish list opens over the page to swipe', async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await context.newPage();
+    await login(page, giver);
+    await page.goto(searchUrl);
+
+    await page.getByRole('button', { name: 'Uit de wenslijst' }).click();
+    const panel = page.locator('gimmi-wish-panel');
+    await expect(panel.getByRole('heading', { name: `Wenslijst van ${owner.firstName}` })).toBeVisible();
+    // The order of the wishes is the server's: remember which one is on top.
+    const top = panel.locator('.card-wish.top .title');
+    await expect(top).toHaveText(new RegExp(`${wishA}|${wishB}`));
+    const first = (await top.textContent())!.trim();
+    const second = first === wishA ? wishB : wishA;
+    await panel.getByRole('button', { name: 'Op de shortlist' }).click();
+    await expect(panel.locator('.dock')).toContainText('Shortlist: 2');
+    await expect(top).toHaveText(second);
+    await panel.getByRole('button', { name: 'Terug' }).click();
+    await expect(panel.locator('.dock')).toContainText('Shortlist: 1');
+    await expect(top).toHaveText(first);
+    await panel.getByRole('button', { name: 'Niet nu', exact: true }).click();
+    await expect(top).toHaveText(second);
+    await panel.getByRole('button', { name: 'Op de shortlist' }).click();
+    await expect(panel).toContainText(`Je bekeek alle wensen van ${owner.firstName}.`);
+    await panel.getByRole('button', { name: 'Klaar' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('gimmi-shortlist .tile')).toHaveCount(2);
     await context.close();
   });
 });

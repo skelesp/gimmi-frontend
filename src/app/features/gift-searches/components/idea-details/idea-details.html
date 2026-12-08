@@ -1,0 +1,54 @@
+<div class="modal-header">
+  <h2 class="modal-title h5">{{ idea()?.title ?? 'Idee' }}</h2>
+  <button type="button" class="btn-close" aria-label="Sluiten" (click)="modal.dismiss()"></button>
+</div>
+<div class="modal-body">
+  @if (idea(); as idea) {
+    <div class="d-flex gap-3 align-items-start mb-3">
+      <gimmi-thumb [image]="idea.image" [own]="idea.kind === 'own'" [size]="96" />
+      <div>
+        @if (idea.price) {
+          <p class="price mb-1">{{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</p>
+        }
+        <p class="mb-1">
+          @if (idea.kind === 'wish') {
+            Van de wenslijst van {{ session.recipientFirstName() }}
+          } @else {
+            <span class="badge text-bg-warning">Eigen idee</span>
+          }
+        </p>
+        <p class="text-muted small mb-1">Op de shortlist gezet door {{ addedBy() }} op {{ idea.addedAt | date: 'd/M' }}</p>
+        @if (idea.availability !== 'available') {
+          <span class="badge text-bg-secondary">Niet meer beschikbaar</span>
+        }
+      </div>
+    </div>
+
+    @if (idea.kind === 'wish' && idea.wishId && idea.availability !== 'removed') {
+      <p><a [routerLink]="['/wishes', idea.wishId]" (click)="modal.close()">Meer over deze wens</a></p>
+    } @else if (idea.url) {
+      <p><a [href]="idea.url" target="_blank" rel="noopener noreferrer">Bekijk de link</a></p>
+    }
+
+    <h3 class="section-label">Stemmen</h3>
+    @if (canVote() || idea.votes.length > 0) {
+      <ul class="list-unstyled votes">
+        <li><fa-icon class="up" [icon]="icons.up"></fa-icon> {{ idea.upvotes }} · {{ up() || 'Nog niemand' }}</li>
+        <li><fa-icon [icon]="icons.down"></fa-icon> {{ idea.downvotes }} · {{ down() || 'Nog niemand' }}</li>
+      </ul>
+    } @else {
+      <p class="text-muted mb-2">Stemmen kan zodra iemand meezoekt.</p>
+    }
+    @if (invited() > 0) {
+      <p class="text-muted small mb-0">Wie uitgenodigd is, stemt mee zodra die meedoet.</p>
+    }
+  } @else {
+    <p class="mb-0">Dit idee staat niet meer op de shortlist.</p>
+  }
+</div>
+<div class="modal-footer">
+  @if (idea() && canRemove()) {
+    <button type="button" class="btn btn-outline-danger me-auto" [disabled]="session.busy()" (click)="remove()">Van de shortlist</button>
+  }
+  <button type="button" class="btn btn-secondary" (click)="modal.close()">Sluiten</button>
+</div>

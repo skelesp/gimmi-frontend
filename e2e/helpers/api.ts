@@ -59,6 +59,12 @@ export async function clearWishes(account: SmokeAccount): Promise<number> {
   return withToken(account, token => clearWishesWith(account, token));
 }
 
+/** Puts a wish on the list of the account (gift searches, sc-3644); returns its id. */
+export async function addWish(account: SmokeAccount, title: string, euros: number): Promise<string> {
+  return withToken(account, async token =>
+    (await call('POST', `people/${account.id}/wishes`, token, { title, price: { amount: euros * 100, currency: 'EUR' } })).id);
+}
+
 async function clearWishesWith(account: SmokeAccount, token: string): Promise<number> {
   const ids: string[] = [];
   let cursor: string | null = null;
