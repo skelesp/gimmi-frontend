@@ -35,7 +35,19 @@ export const errorMessages: Record<ProblemCode, string> = {
   'image-too-large': 'De afbeelding is te groot.',
   'not-an-image': 'Dit is geen afbeelding van een ondersteund type.',
   'image-storage-unavailable': 'Afbeeldingen opslaan lukt nu niet. Probeer het straks opnieuw.',
-  'image-search-unavailable': 'Afbeeldingen zoeken lukt nu niet. Probeer het straks opnieuw.'
+  'image-search-unavailable': 'Afbeeldingen zoeken lukt nu niet. Probeer het straks opnieuw.',
+  'gift-search-phase': 'Dit kan niet meer in deze fase van de zoektocht.',
+  'wish-not-available': 'Deze wens is niet meer beschikbaar.',
+  'already-on-shortlist': 'Deze wens staat al op de shortlist.',
+  'gift-idea-locked': 'Dit onderdeel is al gekocht. Annuleer eerst de aankoop.',
+  'voting-not-open': 'Stemmen kan pas als er minstens twee deelnemers meedoen.',
+  'nothing-selected': 'Vink eerst aan wat het cadeau wordt.',
+  'already-participant': 'Deze persoon zoekt al mee.',
+  'gift-search-mismatch': 'Deze zoektocht is voor iemand anders of al afgerond.',
+  'recipient-is-self': 'Je kan geen zoektocht voor jezelf starten.',
+  'wish-of-other-person': 'Deze wens staat niet op de lijst van de ontvanger.',
+  'gift-idea-is-wish': 'Een wens pas je aan op de wenslijst, niet in de zoektocht.',
+  'gift-search-not-found': 'We vonden deze zoektocht niet.'
 };
 
 // For a code this client does not know yet (clients must treat it as a generic error for the status).

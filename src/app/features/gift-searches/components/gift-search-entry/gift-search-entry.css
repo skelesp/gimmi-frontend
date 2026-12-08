@@ -1,0 +1,19 @@
+.entry {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-color: #f1aeb5;
+}
+
+.entry .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.entry a.small {
+  align-self: center;
+}

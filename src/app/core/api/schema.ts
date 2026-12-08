@@ -488,6 +488,10 @@ export interface paths {
          *     - A handover date in the past makes the wish `received` at once.
          *     - Once the handover date has come (`received`), the reservation can no longer be changed (409
          *       `wish-received`).
+         *     - A reservation is a gift search (sc-3658): without `giftSearchId` a new search with the viewer as only
+         *       participant, in `buying`; with `giftSearchId` the wish joins that running search of the viewer for the
+         *       same recipient (422 `gift-search-not-found` if the viewer takes no part in it, 409 `gift-search-mismatch`
+         *       if it is for someone else or handed over). The answer gives the search in `reservation.giftSearchId`.
          */
         put: operations["reserveWish"];
         post?: never;
@@ -565,6 +569,450 @@ export interface paths {
          *     - No notification when the invited person registers.
          */
         post: operations["createInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your gift searches (Cadeau planner)
+         * @description The gift searches the viewer takes part in, as summaries for the Cadeau planner (sc-3592), sorted on
+         *     the handover date (soonest first). Reservations are gift searches with one participant (sc-3658) and are
+         *     listed like any other. A search the viewer is only `invited` to does not exist for them yet.
+         */
+        get: operations["listGiftSearches"];
+        put?: never;
+        /**
+         * Start a gift search
+         * @description Starts a gift search in `choosing`, with the viewer as owner and, optionally, the participants of "Wie
+         *     zoekt mee?".
+         *
+         *     - For a person on Gimmi (`recipient.personId`) or for someone without an account (`recipient.name` and
+         *       `recipient.email`). The latter gets an invitation to make a wishlist that says only that people are
+         *       looking for a gift (decision 18 of epic 1401). An address that belongs to an account is treated as that
+         *       person.
+         *     - Every participant added by address who has no account gets an invitation to register and search along;
+         *       a person on Gimmi gets a mail that they were added.
+         *     - Mails are rate limited per user, like `POST /invitations` (429 with `Retry-After`).
+         *     - You cannot search a gift for yourself (422 `recipient-is-self`).
+         */
+        post: operations["createGiftSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a gift search
+         * @description The gift search with its participants and what the viewer may do (`viewer.can`). Only for participants;
+         *     for anyone else, the recipient included, a 404.
+         */
+        get: operations["getGiftSearch"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop a gift search
+         * @description Deletes the search; only the owner (`viewer.can.delete`, 403 for another participant). The reservations
+         *     of the search are cancelled, so the wishes are open again. A search that is `handed-over` stays as it is
+         *     (409 `gift-search-phase`): its wishes are received.
+         */
+        delete: operations["deleteGiftSearch"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the occasion, handover date or budget
+         * @description JSON Merge Patch. Every participant may change it (`viewer.can.update`) until the search is
+         *     `handed-over` (409 `gift-search-phase`). A new handover date also moves the handover date of the
+         *     reservations of the gift.
+         */
+        patch: operations["updateGiftSearch"];
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the participants
+         * @description The participants of the search, `joined` and `invited`. Not paged; `nextCursor` is always `null`.
+         */
+        get: operations["listParticipants"];
+        put?: never;
+        /**
+         * Add someone to the search ("Wie zoekt mee?")
+         * @description Every participant may add someone (`viewer.can.invite`) until the search is `handed-over`.
+         *
+         *     - A person on Gimmi (or an address that belongs to an account) takes part at once, with the same rights,
+         *       and gets a mail with a link to the search.
+         *     - An address without an account gets an invitation to register; until then the participant is `invited`.
+         *     - The recipient cannot be added (404, so the answer does not tell anything new), and nobody twice (409
+         *       `already-participant`). At most 20 participants (409 `conflict`).
+         *     - Rate limited per user, like `POST /invitations` (429 with `Retry-After`).
+         */
+        post: operations["addParticipant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/participants/{participantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of a participant of the gift search (`GiftSearchParticipant.id`, not the id of the person). */
+                participantId: components["parameters"]["ParticipantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a participant
+         * @description Every participant may remove another participant, except the owner (403). To leave the search yourself,
+         *     use `DELETE /gift-searches/{giftSearchId}/membership`. The ideas, votes and purchases of the removed
+         *     participant stay; their hidden wishes go.
+         */
+        delete: operations["removeParticipant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave a gift search
+         * @description The viewer leaves the search. When the owner leaves, the participant who joined first becomes owner. The
+         *     last participant cannot leave (409 `conflict`): they delete the search instead. Ideas, votes and purchases
+         *     of the viewer stay.
+         */
+        delete: operations["leaveGiftSearch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/wishes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The recipient's wishes, as seen from the search
+         * @description The wishlist of the search ("Kies uit de wenslijst van …", Swipen and Lijst, the grid on desktop): the
+         *     recipient's wishes as the viewer sees them, filtered with `filter`, newest first. A recipient without an
+         *     account has no wishes yet: an empty page.
+         */
+        get: operations["listGiftSearchWishes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/hidden-wishes/{wishId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of the wish. A value that is not a valid id is a 400, never a 500. */
+                wishId: components["parameters"]["WishId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide a wish for yourself ("Niet nu")
+         * @description Hides a wish of the recipient in this search, **for the viewer only** (decision 11 of epic 1401): the
+         *     other participants still see it and can add it. Idempotent. Only in `choosing` (409 `gift-search-phase`).
+         *     A wish that is not on the recipient's list is a 422 `wish-of-other-person`.
+         */
+        put: operations["hideWish"];
+        post?: never;
+        /**
+         * Put a hidden wish back
+         * @description The wish is in the viewer's `to-review` list again. Idempotent; a wish that was not hidden is also a 204.
+         */
+        delete: operations["unhideWish"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/ideas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The shortlist
+         * @description Every idea of the search, sorted on `upvotes - downvotes`, then in the order of adding. In `buying` and
+         *     later the selected ideas are the gift.
+         */
+        get: operations["listGiftIdeas"];
+        put?: never;
+        /**
+         * Add a wish or an own idea to the shortlist
+         * @description Only in `choosing` (`viewer.can.addIdea`). A wish leaves the wishlist of the search (decision 13); an own
+         *     idea stays in the search and never reaches the recipient's list.
+         *
+         *     - A wish must be on the recipient's list (422 `wish-of-other-person`), open or reserved by this search
+         *       (409 `wish-not-available`), and not on the shortlist yet (409 `already-on-shortlist`).
+         *     - At most 100 ideas (409 `conflict`).
+         */
+        post: operations["addGiftIdea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/ideas/{ideaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        /** Get an idea ("Idee bekijken") */
+        get: operations["getGiftIdea"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove an idea from the shortlist ("Van de shortlist")
+         * @description Only in `choosing`. A wish is back in the wishlist of the search; votes on the idea go with it. A bought
+         *     part cannot be removed (409 `gift-idea-locked`); a ticked part that is reserved by this search loses
+         *     its reservation.
+         */
+        delete: operations["removeGiftIdea"];
+        options?: never;
+        head?: never;
+        /**
+         * Tick an idea, or change an own idea
+         * @description JSON Merge Patch, by any participant.
+         *
+         *     - `selected` ticks or unticks the idea ("Zet in het cadeau"). Only in `choosing` (409
+         *       `gift-search-phase`). An idea that is not `available` cannot be ticked (409 `wish-not-available`); a
+         *       bought part cannot be unticked (409 `gift-idea-locked`).
+         *     - `title`, `price` and `url` only for an own idea (422 `gift-idea-is-wish`).
+         */
+        patch: operations["updateGiftIdea"];
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/ideas/{ideaId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote on an idea (thumbs up or down)
+         * @description The viewer's vote; sending it again changes it. Only in `choosing` (409 `gift-search-phase`) and with at
+         *     least 2 `joined` participants (409 `voting-not-open`, `viewer.can.vote`).
+         */
+        put: operations["castVote"];
+        post?: never;
+        /**
+         * Withdraw your vote
+         * @description Idempotent; without a vote also 204. Only in `choosing` (409 `gift-search-phase`).
+         */
+        delete: operations["withdrawVote"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/ideas/{ideaId}/purchase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Take on or tick off a part of the gift
+         * @description `bought: false` = "Ik koop het"; `bought: true` = bought. The buyer is the viewer. Only for a part of the
+         *     gift (409 `conflict` for an idea that is not selected) and in `buying` or `handing-over` (409
+         *     `gift-search-phase`). When the last part is bought, the search goes to `handing-over` by itself
+         *     (decision 15 of epic 1401).
+         */
+        put: operations["markPurchase"];
+        post?: never;
+        /**
+         * Cancel a purchase
+         * @description The part is no longer taken on or bought (for example: brought back), and no longer locked. A search in
+         *     `handing-over` goes back to `buying`. Idempotent; without a purchase also 204. Not after `handed-over`
+         *     (409 `gift-search-phase`).
+         */
+        delete: operations["cancelPurchase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/choice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the gift ("Kies dit cadeau")
+         * @description The ticked ideas become the gift and the search goes to `buying` (`viewer.can.choose`). Every wish in
+         *     the gift is reserved in the name of the search, with the handover date and occasion of the search; own
+         *     ideas have nothing to reserve. Atomic: when one of the wishes can no longer be reserved, nothing is
+         *     reserved and the answer is 409 `wish-not-available`.
+         *
+         *     After "Keuze wijzigen" (`DELETE …/choice`) choosing again keeps the bought parts and releases the
+         *     reservations of what is no longer ticked. No body.
+         */
+        put: operations["chooseGift"];
+        post?: never;
+        /**
+         * Change the choice ("Keuze wijzigen")
+         * @description Back to `choosing` (decision 14 of epic 1401). Bought parts stay in the gift and are locked; the other
+         *     parts stay ticked and reserved until a participant unticks them and chooses again. Purchases that were
+         *     only taken on (`bought: false`) are kept. Only in `buying` or `handing-over`.
+         */
+        delete: operations["reopenChoice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/gift-searches/{giftSearchId}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The gift is handed over
+         * @description "Het cadeau is afgegeven": the search goes to `handed-over` and its wishes become `received` (the
+         *     handover date of their reservations becomes today, if it was later). The evaluation mail follows after
+         *     a week (sc-2668). Only in `handing-over` (`viewer.can.handOver`). Idempotent once handed over. No body.
+         */
+        put: operations["confirmHandover"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -657,9 +1105,21 @@ export interface components {
          *     | `not-an-image` | 415, 422 | The bytes are not an image of a supported type (sc-3139). |
          *     | `image-storage-unavailable` | 503 | The image storage does not answer (sc-3139). |
          *     | `image-search-unavailable` | 503 | The image search provider does not answer or refuses (sc-3139). |
+         *     | `gift-search-phase` | 409 | The gift search is not in a phase that allows this (sc-3609). |
+         *     | `wish-not-available` | 409 | The wish is reserved outside the search, received or deleted (sc-3609). |
+         *     | `already-on-shortlist` | 409 | The wish is on the shortlist already (sc-3609). |
+         *     | `gift-idea-locked` | 409 | The part is bought: cancel the purchase first (sc-3609). |
+         *     | `voting-not-open` | 409 | Voting needs at least 2 participants who joined (sc-3609). |
+         *     | `nothing-selected` | 409 | No idea is ticked, so there is nothing to choose (sc-3609). |
+         *     | `already-participant` | 409 | The person takes part in the search already (sc-3609). |
+         *     | `gift-search-mismatch` | 409 | The gift search is for someone else or is handed over (sc-3609). |
+         *     | `recipient-is-self` | 422 | You cannot search a gift for yourself (sc-3609). |
+         *     | `wish-of-other-person` | 422 | The wish is not on the recipient's list (sc-3609). |
+         *     | `gift-idea-is-wish` | 422 | Title, price and link of a wish are changed on the wish, not in the search (sc-3609). |
+         *     | `gift-search-not-found` | 422 | `giftSearchId` is not a gift search the viewer takes part in (sc-3609). |
          * @enum {string}
          */
-        ProblemCode: "validation" | "unauthenticated" | "forbidden" | "not-found" | "method-not-allowed" | "conflict" | "precondition-failed" | "payload-too-large" | "unsupported-media-type" | "unprocessable" | "rate-limited" | "internal" | "not-implemented" | "unavailable" | "wish-fulfilled" | "wish-already-reserved" | "wish-received" | "date-in-future" | "invalid-credentials" | "reauthentication-required" | "email-taken" | "password-too-weak" | "password-too-long" | "current-password-incorrect" | "image-not-found" | "image-url-invalid" | "image-unreachable" | "image-source-refused" | "image-gone" | "image-too-large" | "not-an-image" | "image-storage-unavailable" | "image-search-unavailable";
+        ProblemCode: "validation" | "unauthenticated" | "forbidden" | "not-found" | "method-not-allowed" | "conflict" | "precondition-failed" | "payload-too-large" | "unsupported-media-type" | "unprocessable" | "rate-limited" | "internal" | "not-implemented" | "unavailable" | "wish-fulfilled" | "wish-already-reserved" | "wish-received" | "date-in-future" | "invalid-credentials" | "reauthentication-required" | "email-taken" | "password-too-weak" | "password-too-long" | "current-password-incorrect" | "image-not-found" | "image-url-invalid" | "image-unreachable" | "image-source-refused" | "image-gone" | "image-too-large" | "not-an-image" | "image-storage-unavailable" | "image-search-unavailable" | "gift-search-phase" | "wish-not-available" | "already-on-shortlist" | "gift-idea-locked" | "voting-not-open" | "nothing-selected" | "already-participant" | "gift-search-mismatch" | "recipient-is-self" | "wish-of-other-person" | "gift-idea-is-wish" | "gift-search-not-found";
         /** ProblemFieldError */
         ProblemFieldError: {
             /**
@@ -910,6 +1370,13 @@ export interface components {
              * @example null
              */
             ownCopyId: string | null;
+            /**
+             * @description In how many gift searches that are not handed over this wish is on the shortlist (sc-3609), so givers
+             *     see that others are considering it. Never for the receiver: the field is absent, so the answer does not
+             *     tell them that anyone searches.
+             * @example 1
+             */
+            giftSearchCount?: number;
         };
         /**
          * WishCreate
@@ -986,6 +1453,12 @@ export interface components {
             handoverDate?: string;
             /** @description The occasion for the gift, or `null`. */
             occasion?: components["schemas"]["Occasion"] | null;
+            /**
+             * @description The gift search the reservation belongs to (sc-3658): a reservation is a gift search with one
+             *     participant, or part of a search with several. Absent for reservations from before the migration.
+             * @example 6750a1b2c3d4e5f607182930
+             */
+            readonly giftSearchId?: string;
         };
         /**
          * ReservationRequest
@@ -1002,6 +1475,14 @@ export interface components {
             handoverDate: string;
             /** @description The occasion for the gift. Left out = `null`. */
             occasion?: components["schemas"]["Occasion"] | null;
+            /**
+             * @description Add the reservation to this running gift search of the viewer for the same recipient (sc-3658; find it
+             *     with `GET /gift-searches?receiverId=…`). Left out = a new gift search with the viewer as only
+             *     participant, in the phase `buying`. Only on a new reservation; when changing your own reservation it
+             *     must be left out or equal to the current search.
+             * @example 6750a1b2c3d4e5f607182930
+             */
+            giftSearchId?: string;
         };
         /**
          * Occasion
@@ -1445,6 +1926,364 @@ export interface components {
             items: components["schemas"]["ImageSearchResult"][];
             nextCursor: components["schemas"]["NextCursor"];
         };
+        /**
+         * GiftSearch
+         * @description A gift search: participants who look for a gift for one recipient together (epic 1401). Only participants
+         *     see it; the recipient never does, not even through a wish (README §8.2: 404). The shortlist is a separate
+         *     collection (`GET /gift-searches/{giftSearchId}/ideas`).
+         */
+        GiftSearch: {
+            /** @example 6750a1b2c3d4e5f607182930 */
+            readonly id: string;
+            recipient: components["schemas"]["GiftSearchRecipient"];
+            occasion: components["schemas"]["Occasion"];
+            /**
+             * Format: date
+             * @description The day the gift is to be handed over. The Cadeau planner sorts on it.
+             * @example 2026-12-25
+             */
+            handoverDate: string;
+            /** @description The total budget for the gift, or `null`. How it is split among the participants is out of scope. */
+            budget: components["schemas"]["Money"] | null;
+            phase: components["schemas"]["GiftSearchPhase"];
+            participants: components["schemas"]["GiftSearchParticipant"][];
+            /**
+             * @description The sum of the prices of the ticked ideas (in `choosing`) or of the gift (later); ideas without a price
+             *     count as 0. `null` when nothing is ticked.
+             */
+            totalPrice: components["schemas"]["Money"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-08T10:00:00Z
+             */
+            readonly createdAt: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-08T10:05:00Z
+             */
+            readonly updatedAt: string;
+            viewer: components["schemas"]["GiftSearchViewer"];
+        };
+        /**
+         * GiftSearchPhase
+         * @description Where a gift search stands. Clients show their own label per value (Kiezen › Kopen › Afgeven) and must
+         *     handle an unknown value gracefully.
+         *
+         *     | Phase | Meaning |
+         *     |---|---|
+         *     | `choosing` | the participants make the shortlist, vote and tick what becomes the gift |
+         *     | `buying` | the gift is chosen; its wishes are reserved and the parts are bought one by one |
+         *     | `handing-over` | every part is bought (automatically after the last purchase) |
+         *     | `handed-over` | the gift is handed over; the search is finished |
+         *
+         *     A search that is stopped is deleted; there is no phase for it.
+         * @enum {string}
+         */
+        GiftSearchPhase: "choosing" | "buying" | "handing-over" | "handed-over";
+        /**
+         * GiftSearchRecipient
+         * @description Who the gift is for: a person on Gimmi (`person`), or someone without an account (`person` is `null`,
+         *     with `name` and `email`). When that person registers with the address, the search links to the new
+         *     account and `person` is filled in; `name` and `email` are then absent.
+         */
+        GiftSearchRecipient: {
+            person: components["schemas"]["PersonRef"] | null;
+            /**
+             * @description Only when `person` is `null`. The name the participants gave.
+             * @example Lies
+             */
+            name?: string;
+            /** @description Only when `person` is `null`. Only participants see it. */
+            email?: components["schemas"]["EmailAddress"];
+        };
+        /**
+         * GiftSearchRecipientCreate
+         * @description Who the gift is for: a person on Gimmi by id, or someone without an account by name and address. The
+         *     person without an account gets an invitation to make a wishlist that only says that people are looking
+         *     for a gift; it does not name the participants, the occasion or the gift (decision 18 of epic 1401). An
+         *     address that belongs to an account is treated as that person, without telling the client.
+         */
+        GiftSearchRecipientCreate: {
+            /** @example 64aa0c2fa1b2c3d4e5f60701 */
+            personId: string;
+        } | {
+            name: components["schemas"]["name"];
+            email: components["schemas"]["EmailAddress"];
+        };
+        /**
+         * GiftSearchParticipant
+         * @description Someone who searches along. Every participant has the same rights; only the `owner` can delete the search
+         *     (decision 19 of epic 1401).
+         *
+         *     - A person on Gimmi takes part at once (`joined`); there is no step to accept.
+         *     - Someone invited by address who has no account yet is `invited`: `person` is `null` and `email` is set.
+         *       They do not count for voting. When they register with that address they become `joined`.
+         */
+        GiftSearchParticipant: {
+            /**
+             * @description Id of the participation, for `DELETE /gift-searches/{giftSearchId}/participants/{participantId}`.
+             * @example 6750a1b2c3d4e5f607182932
+             */
+            readonly id: string;
+            person: components["schemas"]["PersonRef"] | null;
+            /** @description Only for an `invited` participant. */
+            email?: components["schemas"]["EmailAddress"];
+            /** @enum {string} */
+            status: "joined" | "invited";
+            /**
+             * @description `owner`: made the search and may delete it. When the owner leaves, the participant who joined first
+             *     becomes owner.
+             * @enum {string}
+             */
+            role: "owner" | "member";
+            /**
+             * Format: date-time
+             * @description When the participant joined; `null` while `invited`.
+             * @example 2026-12-08T10:00:00Z
+             */
+            readonly joinedAt: string | null;
+        };
+        /**
+         * GiftSearchParticipantCreate
+         * @description Who to add: a person on Gimmi by id (found with `GET /people?q=`), or an address. An address that belongs
+         *     to an account adds that person. Otherwise the address gets an invitation to register and search along.
+         */
+        GiftSearchParticipantCreate: {
+            /** @example 64aa0c2fa1b2c3d4e5f60702 */
+            personId: string;
+        } | {
+            email: components["schemas"]["EmailAddress"];
+        };
+        /**
+         * GiftSearchViewer
+         * @description What the viewer is in this search and what they may do now (README §8.2). Clients must ignore unknown keys.
+         */
+        GiftSearchViewer: {
+            /**
+             * @description The viewer's own participation (for leaving, and to find their own vote).
+             * @example 6750a1b2c3d4e5f607182932
+             */
+            participantId: string;
+            /** @enum {string} */
+            role: "owner" | "member";
+            can: {
+                /** @description `PATCH /gift-searches/{giftSearchId}`: every participant, until `handed-over`. */
+                update: boolean;
+                /** @description `DELETE /gift-searches/{giftSearchId}`: the owner only. */
+                delete: boolean;
+                /** @description `POST …/participants`: every participant, until `handed-over`. */
+                invite: boolean;
+                /** @description `POST …/ideas`, hiding wishes and ticking ideas: in `choosing`. */
+                addIdea: boolean;
+                /** @description `PUT …/ideas/{ideaId}/vote`: in `choosing`, with at least 2 `joined` participants. */
+                vote: boolean;
+                /** @description `PUT …/choice`: in `choosing`, with at least one ticked idea. */
+                choose: boolean;
+                /** @description `DELETE …/choice` ("Keuze wijzigen"): in `buying` or `handing-over`. */
+                reopenChoice: boolean;
+                /** @description `PUT …/handover`: in `handing-over` (every part bought). */
+                handOver: boolean;
+            } & {
+                [key: string]: boolean;
+            };
+        };
+        /**
+         * GiftSearchSummary
+         * @description A gift search in the Cadeau planner (sc-3592): occasion, recipient, phase, the handover date and the total
+         *     price. No names of gifts (decision 10 of epic 1401). A reservation is a search with one participant
+         *     (sc-3658) and is listed like any other.
+         */
+        GiftSearchSummary: {
+            id: components["schemas"]["id"];
+            recipient: components["schemas"]["GiftSearchRecipient"];
+            occasion: components["schemas"]["Occasion"];
+            handoverDate: components["schemas"]["handoverDate"];
+            phase: components["schemas"]["GiftSearchPhase"];
+            totalPrice: components["schemas"]["totalPrice"];
+            /**
+             * @description Number of `joined` participants.
+             * @example 2
+             */
+            participantCount: number;
+        };
+        /**
+         * GiftSearchPage
+         * @description One page of the viewer's gift searches, sorted on `handoverDate` (soonest first), then on id.
+         */
+        GiftSearchPage: {
+            items: components["schemas"]["GiftSearchSummary"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * GiftSearchCreate
+         * @description Body of `POST /gift-searches`. The viewer becomes the owner and first participant. The search starts in
+         *     `choosing` with an empty shortlist.
+         */
+        GiftSearchCreate: {
+            recipient: components["schemas"]["GiftSearchRecipientCreate"];
+            occasion: components["schemas"]["Occasion"];
+            handoverDate: components["schemas"]["handoverDate"];
+            /** @description Left out = `null`. */
+            budget?: components["schemas"]["Money"] | null;
+            /** @description "Wie zoekt mee?" (optional). The viewer is added by the server and is not sent. */
+            participants?: components["schemas"]["GiftSearchParticipantCreate"][];
+        };
+        /**
+         * GiftSearchUpdate
+         * @description Body of `PATCH /gift-searches/{giftSearchId}` (JSON Merge Patch). The recipient and the participants are
+         *     not changed here. A new handover date also moves the handover date of the reservations of the gift.
+         */
+        GiftSearchUpdate: {
+            occasion?: components["schemas"]["Occasion"];
+            handoverDate?: components["schemas"]["handoverDate"];
+            /** @description `null` clears the budget. */
+            budget?: components["schemas"]["Money"] | null;
+        };
+        /**
+         * GiftSearchWishPage
+         * @description One page of the recipient's wishes as seen from a gift search (`?filter=`), each as the viewer sees it.
+         */
+        GiftSearchWishPage: {
+            items: components["schemas"]["Wish"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * GiftIdea
+         * @description An idea on the shortlist of a gift search: a wish of the recipient (`kind: wish`) or an own idea of a
+         *     participant (`kind: own`). An own idea never appears on the recipient's list.
+         *
+         *     For a wish, `title`, `price` and `image` come from the wish; when the wish is deleted they are the last
+         *     known values and `availability` is `removed`.
+         *
+         *     Votes (decision 12 of epic 1401): one per participant, thumbs up (`1`) or down (`-1`), with separate
+         *     counters. The shortlist is sorted on `upvotes - downvotes`, then on `addedAt`.
+         */
+        GiftIdea: {
+            /** @example 6750a1b2c3d4e5f607182931 */
+            readonly id: string;
+            /** @enum {string} */
+            kind: "wish" | "own";
+            /**
+             * @description The wish, for `kind: wish`; `null` for an own idea.
+             * @example 6718f0c2a1b2c3d4e5f60718
+             */
+            wishId: string | null;
+            title: components["schemas"]["title"];
+            price: components["schemas"]["price"];
+            /**
+             * Format: uri
+             * @description Link of an own idea (optional); `null` for a wish (its links are on the wish).
+             * @example https://example.com/wandelschoenen
+             */
+            url: string | null;
+            image: components["schemas"]["image"];
+            addedBy: components["schemas"]["PersonRef"];
+            /**
+             * Format: date-time
+             * @example 2026-12-08T10:02:00Z
+             */
+            readonly addedAt: string;
+            /** @description Ticked ("Zet in het cadeau"). After the choice, the selected ideas are the gift. */
+            selected: boolean;
+            /** @example 2 */
+            upvotes: number;
+            /** @example 0 */
+            downvotes: number;
+            /** @description The viewer's vote, or `null`. */
+            ownVote: components["schemas"]["GiftIdeaVoteValue"] | null;
+            /** @description Who voted how ("Idee bekijken"). */
+            votes: {
+                person: components["schemas"]["PersonRef"];
+                value: components["schemas"]["GiftIdeaVoteValue"];
+            }[];
+            /**
+             * @description Whether the wish can still be given. Always `available` for an own idea, and for a wish reserved by
+             *     this search.
+             *
+             *     | Value | The wish … |
+             *     |---|---|
+             *     | `available` | can be chosen |
+             *     | `reserved-elsewhere` | has been reserved outside this search |
+             *     | `fulfilled` | has been received |
+             *     | `removed` | was deleted by the recipient |
+             *
+             *     An idea that is not `available` is shown as "niet meer beschikbaar" and cannot be ticked or chosen.
+             * @enum {string}
+             */
+            availability: "available" | "reserved-elsewhere" | "fulfilled" | "removed";
+            /** @description Who buys this part of the gift, from the phase `buying` on (decision 15). `null` when nobody has taken it on. */
+            purchase: components["schemas"]["GiftIdeaPurchase"] | null;
+        };
+        /**
+         * GiftIdeaVoteValue
+         * @description `1` thumbs up, `-1` thumbs down.
+         * @enum {integer}
+         */
+        GiftIdeaVoteValue: 1 | -1;
+        /**
+         * GiftIdeaVote
+         * @description Body of `PUT /gift-searches/{giftSearchId}/ideas/{ideaId}/vote`. Sending it again changes the vote.
+         */
+        GiftIdeaVote: {
+            value: components["schemas"]["GiftIdeaVoteValue"];
+        };
+        /**
+         * GiftIdeaPurchase
+         * @description A part of the gift that a participant buys. `bought: false` = "Ik koop het" (taken on, not bought yet);
+         *     `bought: true` = bought, and locked: it stays in the gift when the choice is changed, until the purchase
+         *     is cancelled (decision 14).
+         */
+        GiftIdeaPurchase: {
+            buyer: components["schemas"]["PersonRef"];
+            bought: boolean;
+            /**
+             * Format: date-time
+             * @example 2026-12-12T15:30:00Z
+             */
+            readonly boughtAt: string | null;
+        };
+        /**
+         * GiftIdeaPurchaseRequest
+         * @description Body of `PUT /gift-searches/{giftSearchId}/ideas/{ideaId}/purchase`. The buyer is the viewer (from the
+         *     token); a participant can take over a part someone else had taken on.
+         */
+        GiftIdeaPurchaseRequest: {
+            /** @description `false` = "Ik koop het", `true` = bought. */
+            bought: boolean;
+        };
+        /**
+         * GiftIdeaPage
+         * @description The shortlist, sorted on `upvotes - downvotes` (highest first), then in the order of adding. Not paged; `nextCursor` is always `null`.
+         */
+        GiftIdeaPage: {
+            items: components["schemas"]["GiftIdea"][];
+            nextCursor: components["schemas"]["NextCursor"];
+        };
+        /**
+         * GiftIdeaCreate
+         * @description Body of `POST /gift-searches/{giftSearchId}/ideas`: a wish of the recipient, or an own idea. Own ideas live
+         *     only in the search; they never appear on the recipient's list.
+         */
+        GiftIdeaCreate: {
+            /** @example 6718f0c2a1b2c3d4e5f60718 */
+            wishId: string;
+        } | {
+            title: components["schemas"]["title"];
+            price?: components["schemas"]["price"];
+            url?: components["schemas"]["url"];
+        };
+        /**
+         * GiftIdeaUpdate
+         * @description Body of `PATCH /gift-searches/{giftSearchId}/ideas/{ideaId}` (JSON Merge Patch). `selected` ticks or unticks
+         *     the idea (only in `choosing`; a bought part cannot be unticked). `title`, `price` and `url` change an own
+         *     idea; for a wish they are a 422 `gift-idea-is-wish`.
+         */
+        GiftIdeaUpdate: {
+            selected?: boolean;
+            title?: components["schemas"]["title"];
+            price?: components["schemas"]["price"];
+            url?: components["schemas"]["url"];
+        };
         /** @example An */
         firstName: string;
         /** @example Peeters */
@@ -1485,6 +2324,30 @@ export interface components {
          * @example M
          */
         size: string | null;
+        /** @example 6750a1b2c3d4e5f607182930 */
+        id: string;
+        /**
+         * Format: date
+         * @description The day the gift is to be handed over. The Cadeau planner sorts on it.
+         * @example 2026-12-25
+         */
+        handoverDate: string;
+        /**
+         * @description The sum of the prices of the ticked ideas (in `choosing`) or of the gift (later); ideas without a price
+         *     count as 0. `null` when nothing is ticked.
+         */
+        totalPrice: components["schemas"]["Money"] | null;
+        /**
+         * @description Only when `person` is `null`. The name the participants gave.
+         * @example Lies
+         */
+        name: string;
+        /**
+         * Format: uri
+         * @description Link of an own idea (optional); `null` for a wish (its links are on the wish).
+         * @example https://example.com/wandelschoenen
+         */
+        url: string | null;
     };
     responses: {
         /** @description The request does not match the contract: malformed JSON, a schema violation, an unknown or read-only field, or an invalid identifier in the path. */
@@ -1782,6 +2645,37 @@ export interface components {
         ResetToken: string;
         /** @description What to search for. Leading, trailing and repeated spaces do not count. */
         ImageQuery: string;
+        /**
+         * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+         *     is a 404, also for the receiver: the answer never tells that a search exists.
+         */
+        GiftSearchId: string;
+        /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+        GiftIdeaId: string;
+        /** @description Id of a participant of the gift search (`GiftSearchParticipant.id`, not the id of the person). */
+        ParticipantId: string;
+        /**
+         * @description Only searches in one of these phases, comma-separated (`?phase=choosing,buying`). Left out = every phase.
+         *     An unknown value is a 400.
+         */
+        GiftSearchPhaseFilter: components["schemas"]["GiftSearchPhase"][];
+        /**
+         * @description Only searches for this person (the recipient). Used after "Reserveer" to offer a running search for the same
+         *     person (sc-3658), and on someone's list to show "Naar je zoektocht". A value that is not a valid id is a 400.
+         */
+        ReceiverIdFilter: string;
+        /**
+         * @description Which wishes of the recipient's list:
+         *
+         *     | Value | Wishes |
+         *     |---|---|
+         *     | `to-review` (default) | open, not on the shortlist of this search, not hidden by the viewer ("Swipen", "Lijst") |
+         *     | `hidden` | hidden by the viewer with "Niet nu" (to put them back) |
+         *     | `reserved` | reserved outside this search; shown with the banner "Gereserveerd" and cannot be added |
+         *
+         *     Wishes on the shortlist are never in this list (decision 13 of epic 1401). An unknown value is a 400.
+         */
+        GiftSearchWishFilter: "to-review" | "hidden" | "reserved";
     };
     requestBodies: never;
     headers: {
@@ -2692,6 +3586,7 @@ export interface operations {
              * @description - `wish-already-reserved`: another giver has reserved the wish.
              *     - `wish-received`: the handover date of the viewer's own reservation has come.
              *     - `wish-fulfilled`: the wish is fulfilled.
+             *     - `gift-search-mismatch`: `giftSearchId` is a search for someone else, or handed over.
              */
             409: {
                 headers: {
@@ -2703,6 +3598,15 @@ export interface operations {
             };
             412: components["responses"]["PreconditionFailed"];
             415: components["responses"]["UnsupportedMediaType"];
+            /** @description `gift-search-not-found`: the viewer takes no part in the gift search `giftSearchId`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     unreserveWish: {
@@ -2867,6 +3771,1037 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             415: components["responses"]["UnsupportedMediaType"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listGiftSearches: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only searches in one of these phases, comma-separated (`?phase=choosing,buying`). Left out = every phase.
+                 *     An unknown value is a 400.
+                 */
+                phase?: components["parameters"]["GiftSearchPhaseFilter"];
+                /**
+                 * @description Only searches for this person (the recipient). Used after "Reserveer" to offer a running search for the same
+                 *     person (sc-3658), and on someone's list to show "Naar je zoektocht". A value that is not a valid id is a 400.
+                 */
+                receiverId?: components["parameters"]["ReceiverIdFilter"];
+                /** @description The `nextCursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Maximum number of items on one page. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of gift searches. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearchPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftSearchCreate"];
+            };
+        };
+        responses: {
+            /** @description The new gift search. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description `recipient.personId` or a `participants[].personId` is not a person. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description `recipient-is-self`: the recipient is the viewer. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gift search. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional. The `ETag` the client last saw. If the resource has changed since, the server refuses the
+                 *     change with 412 (`precondition-failed`). Without this header the change is applied (last writer wins
+                 *     for the fields it sends).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is handed over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional. The `ETag` the client last saw. If the resource has changed since, the server refuses the
+                 *     change with 412 (`precondition-failed`). Without this header the change is applied (last writer wins
+                 *     for the fields it sends).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["GiftSearchUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed gift search. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is handed over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            415: components["responses"]["UnsupportedMediaType"];
+        };
+    };
+    listParticipants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The participants. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["GiftSearchParticipant"][];
+                        nextCursor: components["schemas"]["NextCursor"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addParticipant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftSearchParticipantCreate"];
+            };
+        };
+        responses: {
+            /** @description The new participant. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearchParticipant"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `already-participant`: the person takes part already.
+             *     - `gift-search-phase`: the search is handed over.
+             *     - `conflict`: the search has 20 participants.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    removeParticipant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of a participant of the gift search (`GiftSearchParticipant.id`, not the id of the person). */
+                participantId: components["parameters"]["ParticipantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The participant is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    leaveGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer no longer takes part. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `conflict`: the viewer is the last participant. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listGiftSearchWishes: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Which wishes of the recipient's list:
+                 *
+                 *     | Value | Wishes |
+                 *     |---|---|
+                 *     | `to-review` (default) | open, not on the shortlist of this search, not hidden by the viewer ("Swipen", "Lijst") |
+                 *     | `hidden` | hidden by the viewer with "Niet nu" (to put them back) |
+                 *     | `reserved` | reserved outside this search; shown with the banner "Gereserveerd" and cannot be added |
+                 *
+                 *     Wishes on the shortlist are never in this list (decision 13 of epic 1401). An unknown value is a 400.
+                 */
+                filter?: components["parameters"]["GiftSearchWishFilter"];
+                /** @description The `nextCursor` of the previous page. Omit it for the first page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Maximum number of items on one page. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of wishes. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearchWishPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    hideWish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of the wish. A value that is not a valid id is a 400, never a 500. */
+                wishId: components["parameters"]["WishId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wish is hidden for the viewer. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is not in `choosing`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `wish-of-other-person`: the wish is not on the recipient's list. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unhideWish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of the wish. A value that is not a valid id is a 400, never a 500. */
+                wishId: components["parameters"]["WishId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wish is no longer hidden for the viewer. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listGiftIdeas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shortlist. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdeaPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addGiftIdea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftIdeaCreate"];
+            };
+        };
+        responses: {
+            /** @description The new idea. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `choosing`.
+             *     - `wish-not-available`: the wish is reserved elsewhere, received or deleted.
+             *     - `already-on-shortlist`: the wish is on the shortlist already.
+             *     - `conflict`: the shortlist has 100 ideas.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description `wish-of-other-person`: the wish is not on the recipient's list. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getGiftIdea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The idea, with who voted how. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeGiftIdea: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional. The `ETag` the client last saw. If the resource has changed since, the server refuses the
+                 *     change with 412 (`precondition-failed`). Without this header the change is applied (last writer wins
+                 *     for the fields it sends).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The idea is removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `choosing`.
+             *     - `gift-idea-locked`: the part is bought.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    updateGiftIdea: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Optional. The `ETag` the client last saw. If the resource has changed since, the server refuses the
+                 *     change with 412 (`precondition-failed`). Without this header the change is applied (last writer wins
+                 *     for the fields it sends).
+                 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": components["schemas"]["GiftIdeaUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed idea. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Cache-Control": components["headers"]["CacheControlPrivate"];
+                    Vary: components["headers"]["VaryAuthorization"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `choosing`.
+             *     - `wish-not-available`: the wish can no longer be given.
+             *     - `gift-idea-locked`: the part is bought.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            412: components["responses"]["PreconditionFailed"];
+            415: components["responses"]["UnsupportedMediaType"];
+            /** @description `gift-idea-is-wish`: title, price and link of a wish are changed on the wish. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    castVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftIdeaVote"];
+            };
+        };
+        responses: {
+            /** @description The idea with the new counters. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `choosing`.
+             *     - `voting-not-open`: fewer than 2 participants joined.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+        };
+    };
+    withdrawVote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer has no vote on the idea. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is not in `choosing`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    markPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiftIdeaPurchaseRequest"];
+            };
+        };
+        responses: {
+            /** @description The idea with its purchase. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftIdea"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `buying` or `handing-over`.
+             *     - `conflict`: the idea is not part of the gift.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            415: components["responses"]["UnsupportedMediaType"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    cancelPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+                /** @description Id of an idea on the shortlist of the gift search. A value that is not a valid id is a 400. */
+                ideaId: components["parameters"]["GiftIdeaId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The part has no purchase. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is handed over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    chooseGift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search, now in `buying`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /**
+             * @description - `gift-search-phase`: the search is not in `choosing`.
+             *     - `nothing-selected`: no idea is ticked.
+             *     - `wish-not-available`: a wish in the gift can no longer be reserved.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    reopenChoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search is in `choosing` again. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is not in `buying` or `handing-over`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    confirmHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The search, now `handed-over`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftSearch"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: not every part is bought yet, or the search is still in `choosing`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            501: components["responses"]["NotImplemented"];
         };
     };
 }

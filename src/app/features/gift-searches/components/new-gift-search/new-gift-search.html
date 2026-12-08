@@ -1,0 +1,138 @@
+<div class="new-gift-search">
+  <div class="d-flex align-items-center gap-1 mb-3">
+    <button type="button" class="icon-button back" aria-label="Terug" (click)="back()">
+      <fa-icon [icon]="backIcon"></fa-icon>
+    </button>
+    <h1 class="h3 mb-0">Nieuwe zoektocht</h1>
+  </div>
+
+  <form (submit)="start($event)" novalidate>
+    <section class="mb-4" aria-labelledby="recipient-label">
+      <h2 class="section-label" id="recipient-label">Voor wie?</h2>
+      @if (recipient(); as person) {
+        <div class="card recipient-card">
+          <span class="avatar" aria-hidden="true">{{ person.firstName[0] }}{{ person.lastName[0] }}</span>
+          <div class="flex-grow-1 min-w-0">
+            <div class="fw-semibold">{{ person.firstName }} {{ person.lastName }}</div>
+            <div class="text-muted small">Op Gimmi</div>
+          </div>
+          <button type="button" class="btn btn-link btn-sm" (click)="changeRecipient()">Wijzig</button>
+        </div>
+      } @else if (withoutAccount()) {
+        <div class="card without-account">
+          <div class="d-flex justify-content-between align-items-center">
+            <strong>Iemand zonder Gimmi</strong>
+            <button type="button" class="btn btn-link btn-sm" (click)="changeRecipient()">Zoek op Gimmi</button>
+          </div>
+          <div>
+            <label class="form-label" for="recipientName">Naam</label>
+            <input id="recipientName" type="text" class="form-control" autocomplete="off" [formField]="detailsForm.recipientName">
+            @if (detailsForm.recipientName().touched() && detailsForm.recipientName().invalid()) {
+              <small class="text-danger">{{ detailsForm.recipientName().errors()[0].message }}</small>
+            }
+          </div>
+          <div>
+            <label class="form-label" for="recipientEmail">E-mailadres</label>
+            <input id="recipientEmail" type="email" class="form-control" autocomplete="off" [formField]="detailsForm.recipientEmail">
+            @if (detailsForm.recipientEmail().touched() && detailsForm.recipientEmail().invalid()) {
+              <small class="text-danger">{{ detailsForm.recipientEmail().errors()[0].message }}</small>
+            }
+          </div>
+          <p class="form-text mb-0">
+            Gimmi nodigt {{ details().recipientName || 'deze persoon' }} uit om een wensenlijst te maken, zonder iets over de
+            zoektocht te zeggen. Tot dan verzamelen jullie eigen ideeën.
+          </p>
+        </div>
+      } @else if (prefillLoading()) {
+        <div class="spinner-border spinner-border-sm text-danger" role="status"><span class="visually-hidden">Laden...</span></div>
+      } @else {
+        <label class="form-label small text-muted" for="recipientSearch">Zoek iemand op Gimmi</label>
+        <gimmi-person-picker inputId="recipientSearch" placeholder="Naam"
+          ariaDescribedBy="recipientHelp"
+          emailText="{term} staat niet op Gimmi: voeg toe"
+          notFoundText="Niemand gevonden voor “{term}”: voeg toe zonder Gimmi"
+          [exclude]="recipientExclude()"
+          (picked)="pickRecipient($event)"
+          (notFound)="recipientNotFound($event)" />
+        <p class="form-text" id="recipientHelp">
+          Staat iemand niet op Gimmi?
+          <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="useWithoutAccount()">Voeg toe</button>
+        </p>
+      }
+      @if (recipientError(); as message) {
+        <small class="text-danger" role="alert">{{ message }}</small>
+      }
+    </section>
+
+    <div class="mb-4">
+      <label class="form-label" for="occasion">Voor welke gelegenheid?</label>
+      <select id="occasion" class="form-select" [formField]="detailsForm.occasion">
+        <option value="" disabled hidden>Kies een gelegenheid</option>
+        @for (option of occasions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+      @if (detailsForm.occasion().touched() && detailsForm.occasion().invalid()) {
+        <small class="text-danger">{{ detailsForm.occasion().errors()[0].message }}</small>
+      }
+    </div>
+
+    <div class="mb-4">
+      <label class="form-label" for="handoverDate">Wanneer geef je het cadeau?</label>
+      <input id="handoverDate" type="date" class="form-control" [formField]="detailsForm.handoverDate"
+        aria-describedby="handoverDateHelp">
+      @if (detailsForm.handoverDate().touched() && detailsForm.handoverDate().invalid()) {
+        <small class="text-danger d-block">{{ detailsForm.handoverDate().errors()[0].message }}</small>
+      }
+      <p class="form-text" id="handoverDateHelp">
+        Wat jullie kiezen en reserveren, blijft onzichtbaar voor {{ recipient()?.firstName || details().recipientName || 'de ontvanger' }}
+        tot na deze datum.
+      </p>
+    </div>
+
+    <div class="mb-4">
+      <label class="form-label" for="budget">Totaal budget <span class="text-muted">(optioneel)</span></label>
+      <div class="input-group">
+        <span class="input-group-text">€</span>
+        <input id="budget" type="text" inputmode="decimal" class="form-control" autocomplete="off"
+          [formField]="detailsForm.budget" aria-describedby="budgetHelp">
+      </div>
+      @if (detailsForm.budget().touched() && detailsForm.budget().invalid()) {
+        <small class="text-danger d-block">{{ detailsForm.budget().errors()[0].message }}</small>
+      }
+      <p class="form-text" id="budgetHelp">Hoe jullie het verdelen, regelen jullie zelf.</p>
+    </div>
+
+    <div class="mb-4">
+      <label class="form-label" for="participantSearch">Wie zoekt mee? <span class="text-muted">(optioneel)</span></label>
+      @if (participants().length > 0) {
+        <ul class="chips list-unstyled" aria-label="Wie zoekt mee">
+          @for (chip of participants(); track chip.label) {
+            <li class="chip">
+              {{ chip.label }}
+              <button type="button" class="icon-button" [attr.aria-label]="chip.label + ' weghalen'" (click)="removeParticipant(chip)">
+                <fa-icon [icon]="removeIcon"></fa-icon>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <gimmi-person-picker inputId="participantSearch" placeholder="Naam of e-mail"
+        ariaDescribedBy="participantHelp"
+        [exclude]="participantExclude()"
+        (picked)="addParticipant($event)"
+        (notFound)="participantNotFound($event)" />
+      @if (participantError(); as message) {
+        <small class="text-danger d-block">{{ message }}</small>
+      }
+      <p class="form-text" id="participantHelp">Een e-mailadres volstaat, ook zonder Gimmi-account. Uitnodigen kan ook later.</p>
+    </div>
+
+    <button type="submit" class="btn btn-danger w-100" [disabled]="saving()">
+      @if (saving()) {
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+      }
+      Start de zoektocht
+    </button>
+  </form>
+</div>
