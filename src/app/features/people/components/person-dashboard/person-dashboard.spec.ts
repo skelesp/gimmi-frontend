@@ -12,6 +12,7 @@ import { PersonDashboard } from './person-dashboard';
 import { Share } from '../share/share';
 import { ExtraInfo } from '../extra-info/extra-info';
 import { WishList } from '../../../wishes/components/wish-list/wish-list';
+import { GiftSearchEntry } from '../../../gift-searches/components/gift-search-entry/gift-search-entry';
 
 // Overview page of a person on /people/:personId (sc-1959): name, sharing, extra info and
 // the wish list.
@@ -47,7 +48,7 @@ describe('PersonDashboard', () => {
         auth = fakeAuthStore(null);
         profile = signal<PersonProfile | undefined>(undefined);
         loading = signal(false);
-        TestBed.overrideComponent(PersonDashboard, { remove: { imports: [Share, ExtraInfo, WishList] }, add: { schemas: [NO_ERRORS_SCHEMA] } });
+        TestBed.overrideComponent(PersonDashboard, { remove: { imports: [Share, ExtraInfo, WishList, GiftSearchEntry] }, add: { schemas: [NO_ERRORS_SCHEMA] } });
         await TestBed.configureTestingModule({
     imports: [PersonDashboard],
     providers: [
@@ -95,6 +96,16 @@ describe('PersonDashboard', () => {
         expect((el().querySelector('a.badge') as HTMLElement).hidden).toBe(true);
         expect(fixture.componentInstance.personIsUser()).toBe(true);
         expect(kind('gimmi-extra-info').nativeElement.canEdit).toBe(true);
+    });
+
+    it('list of someone else: the entry to a gift search for that person (sc-3639)', async () => {
+        await show(ria(), ilse);
+        expect(kind('gimmi-gift-search-entry').nativeElement.receiver).toMatchObject({ id: 'ria', firstName: 'Ria' });
+    });
+
+    it('own list: no entry to a gift search, so the recipient learns nothing (sc-3639)', async () => {
+        await show(ria(true), testUser({ id: 'ria', firstName: 'Ria', lastName: 'Receiver', fullName: 'Ria Receiver', email: 'ria@gimmi.be' }));
+        expect(kind('gimmi-gift-search-entry')).toBeNull();
     });
 
     it('sets the tab title: the name of the person, or "Mijn wensenlijst" on the own list', async () => {

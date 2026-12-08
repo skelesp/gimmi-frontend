@@ -1,0 +1,19 @@
+<ng-template #row let-row="result" let-term="term">
+  @if (row.notFound === undefined) {
+    <ngb-highlight [result]="row.fullName" [term]="term"></ngb-highlight>
+  } @else {
+    <span class="text-danger">{{ rowText(row) }}</span>
+  }
+</ng-template>
+
+<input #searchInput type="text" class="form-control" autocomplete="off"
+  [id]="inputId()"
+  [placeholder]="placeholder()"
+  [attr.aria-describedby]="ariaDescribedBy()"
+  [ngbTypeahead]="search"
+  [editable]="false"
+  [focusFirst]="true"
+  [inputFormatter]="formatter"
+  [resultFormatter]="formatter"
+  [resultTemplate]="row"
+  (selectItem)="select($event)" />

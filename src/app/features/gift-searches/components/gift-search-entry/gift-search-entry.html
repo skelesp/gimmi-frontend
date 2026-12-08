@@ -1,0 +1,18 @@
+@if (receiver(); as receiver) {
+  <div class="card entry">
+    @if (running(); as search) {
+      <a class="btn btn-danger w-100" [routerLink]="['/gifts', search.id]">
+        <fa-icon [icon]="giftIcon"></fa-icon>
+        Naar je zoektocht
+        <span class="badge rounded-pill text-bg-light">{{ phaseLabel(search.phase) }}</span>
+      </a>
+      <a class="small" [routerLink]="['/gifts/new']" [queryParams]="{ for: receiver.id }">Nog een zoektocht starten</a>
+    } @else {
+      <a class="btn btn-danger w-100" [class.disabled]="loading()" [routerLink]="['/gifts/new']" [queryParams]="{ for: receiver.id }">
+        <fa-icon [icon]="giftIcon"></fa-icon>
+        Zoek samen een cadeau voor {{ receiver.firstName }}
+      </a>
+      <p class="text-muted mb-0 small">Verzamel ideeën, stem en kies met familie of vrienden. {{ receiver.firstName }} ziet er niets van.</p>
+    }
+  </div>
+}

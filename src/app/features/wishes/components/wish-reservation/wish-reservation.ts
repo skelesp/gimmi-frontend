@@ -5,6 +5,7 @@ import { Notifications } from 'src/app/core/notifications';
 import type { Schema } from 'src/app/core/api/api-types';
 import { Wish } from '../../wish';
 import { WishesData } from '../../wishes-data';
+import { occasionOptions } from '../../../gift-searches/gift-search';
 import { CursorPointer } from '../../../../shared/directives/cursor-pointer';
 
 
@@ -31,20 +32,7 @@ export class WishReservation {
     required(path.reason, { message: 'De gelegenheid is een verplicht veld.' });
   });
   /** The occasions of the contract with their label; an unknown value from the server counts as `other`. */
-  readonly reasonOptions: { value: Schema<'Occasion'>; label: string }[] = [
-    { value: 'birthday', label: 'Verjaardag' },
-    { value: 'saint-nicholas', label: 'Sinterklaas' },
-    { value: 'christmas', label: 'Kerstmis' },
-    { value: 'new-year', label: 'Nieuwjaar' },
-    { value: 'housewarming', label: 'Housewarming' },
-    { value: 'birth', label: 'Geboorte' },
-    { value: 'wedding', label: 'Huwelijk' },
-    { value: 'farewell-colleague', label: 'Afscheid collega' },
-    { value: 'farewell', label: 'Afscheid' },
-    { value: 'communion', label: 'Communie / Lentefeest' },
-    { value: 'parents-day', label: 'Vader/moederdag' },
-    { value: 'other', label: 'Andere reden' }
-  ];
+  readonly reasonOptions = occasionOptions;
 
   protected saveReservation(event: Event): Promise<boolean> {
     event.preventDefault();

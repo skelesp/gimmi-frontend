@@ -11,13 +11,14 @@ import { Share } from '../share/share';
 import { CursorPointer } from '../../../../shared/directives/cursor-pointer';
 import { ExtraInfo } from '../extra-info/extra-info';
 import { WishList } from '../../../wishes/components/wish-list/wish-list';
+import { GiftSearchEntry } from '../../../gift-searches/components/gift-search-entry/gift-search-entry';
 
 @Component({
     selector: 'gimmi-person-dashboard',
     templateUrl: './person-dashboard.html',
     styleUrls: ['./person-dashboard.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgbAlert, Share, CursorPointer, RouterLink, ExtraInfo, WishList]
+    imports: [NgbAlert, Share, CursorPointer, RouterLink, ExtraInfo, WishList, GiftSearchEntry]
 })
 export class PersonDashboard {
   private auth = inject(AuthStore);

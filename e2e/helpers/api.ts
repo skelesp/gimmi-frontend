@@ -61,3 +61,24 @@ export async function removeAccount(email: string, password = smokePassword): Pr
   }
   await call('DELETE', 'me', token);
 }
+
+/**
+ * Removes the gift searches the account takes part in (sc-3639): the owner deletes a search, a participant leaves it.
+ * Returns the count.
+ */
+export async function clearGiftSearches(account: SmokeAccount): Promise<number> {
+  const token = await login(account.email, account.password);
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: string = new URLSearchParams({ limit: '100', ...(cursor ? { cursor } : {}) }).toString();
+    const page: { items: { id: string }[]; nextCursor: string | null } = await call('GET', `gift-searches?${query}`, token);
+    ids.push(...page.items.map(search => search.id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  for (const id of ids) {
+    const search: { viewer: { role: string } } = await call('GET', `gift-searches/${id}`, token);
+    await call('DELETE', search.viewer.role === 'owner' ? `gift-searches/${id}` : `gift-searches/${id}/membership`, token);
+  }
+  return ids.length;
+}
