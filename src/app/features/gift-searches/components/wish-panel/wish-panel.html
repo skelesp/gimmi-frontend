@@ -1,0 +1,31 @@
+<div class="offcanvas-header">
+  <h2 class="offcanvas-title h5" id="wish-panel-title">Wenslijst van {{ session.recipientFirstName() }}</h2>
+  <button type="button" class="btn btn-danger btn-sm ms-auto" (click)="panel.close()">Klaar</button>
+</div>
+<div class="offcanvas-body">
+  <div class="btn-group w-100 mb-3" role="group" aria-label="Weergave">
+    <button type="button" class="btn btn-sm" [class.btn-secondary]="mode() === 'swipe'" [class.btn-outline-secondary]="mode() !== 'swipe'"
+      [attr.aria-pressed]="mode() === 'swipe'" (click)="mode.set('swipe')">Swipen</button>
+    <button type="button" class="btn btn-sm" [class.btn-secondary]="mode() === 'list'" [class.btn-outline-secondary]="mode() !== 'list'"
+      [attr.aria-pressed]="mode() === 'list'" (click)="mode.set('list')">Lijst</button>
+  </div>
+  @if (mode() === 'swipe') {
+    <gimmi-wish-swiper (leave)="panel.close()" />
+  } @else {
+    <gimmi-wish-list (leave)="panel.close()" />
+  }
+</div>
+<div class="dock">
+  <span>
+    Shortlist: <strong>{{ session.ideas().length }}</strong>
+    @if (session.shortlistTotal() > 0) {
+      · samen {{ { amount: session.shortlistTotal(), currency: 'EUR' } | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}
+    }
+    @if (session.search()?.budget; as budget) {
+      · budget {{ budget | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}
+    }
+  </span>
+  @if (session.hidden().length > 0) {
+    <button type="button" class="btn btn-link btn-sm" (click)="mode.set('list')">Niet nu ({{ session.hidden().length }})</button>
+  }
+</div>

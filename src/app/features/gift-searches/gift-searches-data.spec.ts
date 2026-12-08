@@ -5,7 +5,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { environment } from 'src/environments/environment';
 import { GiftSearchesData } from './gift-searches-data';
-import { giftSearch } from './gift-search.testing';
+import { giftIdea, giftSearch } from './gift-search.testing';
 
 describe('GiftSearchesData', () => {
   let data: GiftSearchesData;
@@ -85,5 +85,69 @@ describe('GiftSearchesData', () => {
     await Promise.resolve();
     TestBed.tick();
     expect(page.value()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('ideas and wishes: GET the shortlist and the wishes with a filter, idle without an id', async () => {
+    const id = signal<string | null>(null);
+    const ideas = TestBed.runInInjectionContext(() => data.ideas(id));
+    const hidden = TestBed.runInInjectionContext(() => data.wishes(id, 'hidden'));
+    TestBed.tick();
+    http.expectNone(() => true);
+
+    id.set('gs1');
+    TestBed.tick();
+    http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas').flush({ items: [giftIdea()], nextCursor: null });
+    http.expectOne(environment.apiV2Url + 'gift-searches/gs1/wishes?filter=hidden&limit=100').flush({ items: [], nextCursor: null });
+    await Promise.resolve();
+    TestBed.tick();
+    expect(ideas.value()?.items).toEqual([giftIdea()]);
+    expect(hidden.value()?.items).toEqual([]);
+  });
+
+  it('addWish and addOwnIdea: POST /ideas with the wish, or with title, price in cents and link', () => {
+    data.addWish('gs1', 'w1').subscribe();
+    let request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ wishId: 'w1' });
+    request.flush(giftIdea());
+
+    data.addOwnIdea('gs1', { title: 'Workshop', priceCents: 4500, url: 'https://example.com/' }).subscribe();
+    request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas');
+    expect(request.request.body).toEqual({ title: 'Workshop', price: { amount: 4500, currency: 'EUR' }, url: 'https://example.com/' });
+    request.flush(giftIdea({ kind: 'own' }));
+
+    data.addOwnIdea('gs1', { title: 'Etentje', priceCents: null, url: null }).subscribe();
+    request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas');
+    expect(request.request.body).toEqual({ title: 'Etentje' });
+    request.flush(giftIdea({ kind: 'own' }));
+  });
+
+  it('removeIdea, vote and withdrawVote: the idea and its vote', () => {
+    data.removeIdea('gs1', 'gi1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1').request.method).toBe('DELETE');
+
+    data.vote('gs1', 'gi1', -1).subscribe();
+    const vote = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/vote');
+    expect(vote.request.method).toBe('PUT');
+    expect(vote.request.body).toEqual({ value: -1 });
+    vote.flush(giftIdea({ downvotes: 1, ownVote: -1 }));
+
+    data.withdrawVote('gs1', 'gi1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/vote').request.method).toBe('DELETE');
+  });
+
+  it('hideWish and unhideWish: PUT and DELETE /hidden-wishes/{wishId}', () => {
+    data.hideWish('gs1', 'w1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/hidden-wishes/w1').request.method).toBe('PUT');
+    data.unhideWish('gs1', 'w1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/hidden-wishes/w1').request.method).toBe('DELETE');
+  });
+
+  it('invite: POST /participants with a person or an address', () => {
+    data.invite('gs1', { email: 'tom@example.com' }).subscribe();
+    const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/participants');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'tom@example.com' });
+    request.flush({ id: 'pa2', person: null, email: 'tom@example.com', status: 'invited', role: 'member', joinedAt: null });
   });
 });

@@ -1,0 +1,213 @@
+import { Service, computed, inject, signal } from '@angular/core';
+import { Observable, firstValueFrom } from 'rxjs';
+import { defaultIfEmpty, map } from 'rxjs/operators';
+import { ApiProblem } from '../../core/api/api-problem';
+import type { Schema } from '../../core/api/api-types';
+import { ProblemNotifier } from '../../core/api/problem-notifier';
+import { Notifications } from '../../core/notifications';
+import { Wish } from '../wishes/wish';
+import { GiftIdea, OwnIdeaDraft, recipientFirstName } from './gift-search';
+import { GiftSearchesData } from './gift-searches-data';
+
+/** The last thing done to the wish list of the search, so it can be undone ("Terug"). */
+export type LastStep = { kind: 'added'; idea: GiftIdea; wish: Wish } | { kind: 'hidden'; wish: Wish };
+
+// Codes after which the screen no longer matches the server: read everything again.
+const staleCodes = new Set(['conflict', 'precondition-failed', 'wish-not-available', 'already-on-shortlist', 'gift-search-phase', 'not-found']);
+
+/** The order of the server: most thumbs up minus down first, then in the order of adding. */
+export function sortIdeas(ideas: GiftIdea[]): GiftIdea[] {
+  return [...ideas].sort((a, b) =>
+    (b.upvotes - b.downvotes) - (a.upvotes - a.downvotes) || a.addedAt.localeCompare(b.addedAt));
+}
+
+/**
+ * One gift search on its page (sc-3644): the search, the shortlist and the recipient's wishes, with what a participant
+ * does with them. Provided by the page, so the panel, the shortlist and the windows share one state. A write shows the
+ * answer at once; after a conflict (someone else changed the search) everything is read again.
+ */
+@Service({ autoProvided: false })
+export class GiftSearchSession {
+  private data = inject(GiftSearchesData);
+  private problems = inject(ProblemNotifier);
+  private notifications = inject(Notifications);
+
+  readonly id = signal<string | null>(null);
+
+  readonly searchResource = this.data.search(this.id);
+  private readonly ideasResource = this.data.ideas(this.id);
+  private readonly toReviewResource = this.data.wishes(this.id, 'to-review');
+  private readonly hiddenResource = this.data.wishes(this.id, 'hidden');
+  private readonly reservedResource = this.data.wishes(this.id, 'reserved');
+
+  readonly search = computed(() => this.searchResource.hasValue() ? this.searchResource.value() ?? null : null);
+  readonly ideas = computed(() => this.ideasResource.hasValue() ? this.ideasResource.value()?.items ?? [] : []);
+  readonly ideasLoading = this.ideasResource.isLoading;
+  readonly toReview = computed(() => this.items(this.toReviewResource));
+  readonly hidden = computed(() => this.items(this.hiddenResource));
+  readonly reserved = computed(() => this.items(this.reservedResource));
+  readonly wishesLoading = this.toReviewResource.isLoading;
+
+  readonly can = computed(() => this.search()?.viewer.can ?? null);
+  /** The sum of the prices on the shortlist ("samen € 385"); ideas without a price count as 0. */
+  readonly shortlistTotal = computed(() => this.ideas().reduce((sum, idea) => sum + (idea.price?.amount ?? 0), 0));
+  /** The first name of the recipient, for "Wenslijst van Jan". */
+  readonly recipientFirstName = computed(() => {
+    const search = this.search();
+    return search ? recipientFirstName(search.recipient) : '';
+  });
+
+  readonly lastStep = signal<LastStep | null>(null);
+  /** Counts up on every addition, so the shortlist can show it (a short animation). */
+  readonly added = signal(0);
+  readonly busy = signal(false);
+
+  private items(resource: { hasValue(): boolean; value(): Schema<'GiftSearchWishPage'> | undefined }): Wish[] {
+    return resource.hasValue() ? resource.value()?.items ?? [] : [];
+  }
+
+  /** Puts a wish on the shortlist; it leaves the wish list of the search. */
+  async addWish(wish: Wish): Promise<boolean> {
+    return !!(await this.putOnShortlist(wish));
+  }
+
+  /** Puts a wish on the shortlist from the list (not swiping, which has ↺): a toast offers "Ongedaan maken". */
+  async addWishWithUndo(wish: Wish): Promise<void> {
+    const step = await this.putOnShortlist(wish);
+    if (!step) return;
+    this.notifications.showNotification(`${wish.title} staat op de shortlist.`, 'success', undefined, {
+      label: 'Ongedaan maken',
+      run: () => void this.removeIdea(step.idea).then(removed => {
+        if (removed && this.lastStep() === step) this.lastStep.set(null);
+      })
+    });
+  }
+
+  private async putOnShortlist(wish: Wish): Promise<LastStep & { kind: 'added' } | null> {
+    const idea = await this.run(this.data.addWish(this.requireId(), wish.id));
+    if (!idea) return null;
+    this.setIdeas(ideas => [...ideas, idea]);
+    this.removeWish(this.toReviewResource, wish.id);
+    this.removeWish(this.hiddenResource, wish.id);
+    const step = { kind: 'added' as const, idea, wish };
+    this.lastStep.set(step);
+    this.added.update(count => count + 1);
+    return step;
+  }
+
+  /** "Niet nu": hides the wish for the viewer only. */
+  async hide(wish: Wish): Promise<boolean> {
+    if (!(await this.done(this.data.hideWish(this.requireId(), wish.id)))) return false;
+    this.removeWish(this.toReviewResource, wish.id);
+    this.hiddenResource.value.update(page => page && { ...page, items: [...page.items, wish] });
+    this.lastStep.set({ kind: 'hidden', wish });
+    return true;
+  }
+
+  /** Puts a hidden wish back in the list to review. */
+  async unhide(wish: Wish): Promise<boolean> {
+    if (!(await this.done(this.data.unhideWish(this.requireId(), wish.id)))) return false;
+    this.removeWish(this.hiddenResource, wish.id);
+    this.toReviewResource.reload();
+    return true;
+  }
+
+  /** Undoes the last addition or "Niet nu" (swiping, the list). */
+  async undo(): Promise<void> {
+    const step = this.lastStep();
+    if (!step) return;
+    const undone = step.kind === 'added' ? await this.removeIdea(step.idea) : await this.unhide(step.wish);
+    if (undone) this.lastStep.set(null);
+  }
+
+  /** Takes an idea off the shortlist; a wish is back in the wish list of the search. */
+  async removeIdea(idea: GiftIdea): Promise<boolean> {
+    if (!(await this.done(this.data.removeIdea(this.requireId(), idea.id)))) return false;
+    this.setIdeas(ideas => ideas.filter(other => other.id !== idea.id));
+    if (idea.kind === 'wish') this.toReviewResource.reload();
+    return true;
+  }
+
+  async addOwnIdea(draft: OwnIdeaDraft): Promise<boolean> {
+    const idea = await this.run(this.data.addOwnIdea(this.requireId(), draft));
+    if (!idea) return false;
+    this.setIdeas(ideas => [...ideas, idea]);
+    this.added.update(count => count + 1);
+    return true;
+  }
+
+  /** A thumb: the same thumb again withdraws the vote, the other one changes it. */
+  async vote(idea: GiftIdea, value: 1 | -1): Promise<void> {
+    if (idea.ownVote === value) {
+      if (await this.done(this.data.withdrawVote(this.requireId(), idea.id))) this.ideasResource.reload();
+      return;
+    }
+    const updated = await this.run(this.data.vote(this.requireId(), idea.id, value));
+    if (updated) this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
+  }
+
+  /** Adds someone who searches along; the search is read again for the new participant. */
+  async invite(who: { personId: string } | { email: string }): Promise<boolean> {
+    if (!(await this.run(this.data.invite(this.requireId(), who)))) return false;
+    this.searchResource.reload();
+    return true;
+  }
+
+  /** Reads the search, the shortlist and the wishes again. */
+  reloadAll(): void {
+    for (const resource of [this.searchResource, this.ideasResource, this.toReviewResource, this.hiddenResource, this.reservedResource]) {
+      resource.reload();
+    }
+  }
+
+  private setIdeas(change: (ideas: GiftIdea[]) => GiftIdea[]): void {
+    this.ideasResource.value.update(page => page && { ...page, items: sortIdeas(change(page.items)) });
+  }
+
+  private removeWish(resource: typeof this.toReviewResource, wishId: string): void {
+    resource.value.update(page => page && { ...page, items: page.items.filter(wish => wish.id !== wishId) });
+  }
+
+  private requireId(): string {
+    const id = this.id();
+    if (!id) throw new Error('No gift search');
+    return id;
+  }
+
+  /** A write without an answer (204): `true` when it went well. */
+  private async done(request: Observable<void>): Promise<boolean> {
+    return (await this.run(request.pipe(map(() => true as const), defaultIfEmpty(true as const)))) === true;
+  }
+
+  /** Runs a write; on a problem it tells the user and, when the screen is out of date, reads everything again. */
+  private async run<T>(request: Observable<T>): Promise<T | null> {
+    this.busy.set(true);
+    try {
+      return await firstValueFrom(request);
+    } catch (error) {
+      this.report(error);
+      return null;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private report(error: unknown): void {
+    const problem = ApiProblem.of(error);
+    if (!problem) {
+      console.error(error);
+      this.notifications.showNotification('Dit lukt nu niet. Probeer het straks opnieuw.', 'error');
+      return;
+    }
+    if (!staleCodes.has(problem.code)) {
+      this.problems.show(problem);
+      return;
+    }
+    this.reloadAll();
+    if (problem.code === 'conflict' || problem.code === 'precondition-failed') {
+      this.notifications.showNotification('Iemand anders paste de zoektocht net aan. We laadden ze opnieuw.', 'warning');
+    } else {
+      this.problems.show(problem);
+    }
+  }
+}

@@ -1,0 +1,170 @@
+.shortlist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 8px;
+  outline: 2px dashed transparent;
+  outline-offset: 6px;
+  transition: outline-color .15s;
+}
+
+.shortlist.dropping {
+  outline-color: var(--bs-danger);
+  background: var(--bs-danger-bg-subtle);
+}
+
+.section-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+/* A short pop of the counter on every addition; two classes so the animation runs again each time. */
+.count {
+  display: inline-block;
+}
+
+.count.bump {
+  animation: bump .4s ease-out;
+}
+
+.count.bump-again {
+  animation: bump-again .4s ease-out;
+}
+
+@keyframes bump {
+  40% { transform: scale(1.6); color: var(--bs-danger); }
+}
+
+@keyframes bump-again {
+  40% { transform: scale(1.6); color: var(--bs-danger); }
+}
+
+.add-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.add-buttons .btn {
+  min-height: 44px;
+}
+
+.empty {
+  min-height: 120px;
+  border: 2px dashed var(--bs-border-color);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--bs-secondary-color);
+  text-align: center;
+  padding: 12px 20px;
+  font-size: 14px;
+}
+
+.tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: var(--bs-body-bg);
+  padding: 4px 6px;
+  animation: arrive .35s ease-out;
+}
+
+@keyframes arrive {
+  from { opacity: 0; transform: translateY(-6px); }
+}
+
+.tile.unavailable {
+  opacity: .65;
+}
+
+.tile-open {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+
+.tile-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tile-title {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tile-price {
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+}
+
+.own-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+.thumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--bs-secondary-color);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0;
+}
+
+.thumb:hover {
+  background: var(--bs-secondary-bg);
+}
+
+.thumb.mine {
+  color: #e35d6a;
+}
+
+.remove {
+  min-width: 44px;
+  min-height: 44px;
+}

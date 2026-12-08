@@ -1,0 +1,71 @@
+<section class="shortlist" [class.dropping]="dropping()" aria-labelledby="shortlist-label"
+  (dragover)="dragOver($event)" (dragleave)="dropping.set(false)" (drop)="drop($event)">
+  <div class="d-flex justify-content-between align-items-center">
+    <h2 class="section-label" id="shortlist-label">
+      Shortlist · <span class="count" [class.bump]="session.added() % 2 === 1" [class.bump-again]="session.added() > 0 && session.added() % 2 === 0">{{ ideas().length }}</span>
+    </h2>
+    @if (session.shortlistTotal() > 0) {
+      <span class="text-muted small">samen {{ { amount: session.shortlistTotal(), currency: 'EUR' } | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</span>
+    }
+  </div>
+
+  @if (canAdd()) {
+    <div class="add-buttons">
+      <button type="button" class="btn btn-outline-danger btn-sm d-lg-none" (click)="openWishes.emit()">
+        <fa-icon [icon]="icons.list"></fa-icon> Uit de wenslijst
+      </button>
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="addOwnIdea()">
+        <fa-icon [icon]="icons.plus"></fa-icon> Eigen idee
+      </button>
+    </div>
+  }
+
+  @if (ideas().length === 0) {
+    @if (!session.ideasLoading()) {
+      <div class="empty">
+        <fa-icon [icon]="icons.gift" size="2x"></fa-icon>
+        <span>
+          Nog niets op de shortlist.
+          @if (canAdd()) {
+            <span class="d-lg-none">Kies uit de wenslijst van {{ session.recipientFirstName() }} of voeg een eigen idee toe.</span>
+            <span class="d-none d-lg-inline">Sleep een wens hierheen, gebruik <strong>+ Shortlist</strong> of voeg een eigen idee toe.</span>
+          }
+        </span>
+      </div>
+    }
+  } @else {
+    <ul class="tiles list-unstyled">
+      @for (idea of ideas(); track idea.id) {
+        <li class="tile" [class.unavailable]="idea.availability !== 'available'">
+          <button type="button" class="tile-open" [attr.aria-label]="idea.title + ' bekijken'" (click)="open(idea)">
+            <gimmi-thumb [image]="idea.image" [own]="idea.kind === 'own'" />
+            <span class="tile-text">
+              <span class="tile-title">{{ idea.title }}</span>
+              <span class="tile-price">
+                @if (idea.price) { {{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }} }
+                @if (idea.kind === 'own') { <span class="badge text-bg-warning own-badge">Eigen idee</span> }
+                @if (idea.availability !== 'available') { <span class="badge text-bg-secondary">Niet meer beschikbaar</span> }
+              </span>
+            </span>
+          </button>
+          @if (canVote()) {
+            <button type="button" class="thumb" [class.mine]="idea.ownVote === 1" [attr.aria-pressed]="idea.ownVote === 1"
+              [attr.aria-label]="voteLabel(idea, 1)" [disabled]="session.busy()" (click)="vote(idea, 1)">
+              <fa-icon [icon]="idea.ownVote === 1 ? icons.up : icons.upOutline"></fa-icon><span>{{ idea.upvotes }}</span>
+            </button>
+            <button type="button" class="thumb" [class.mine]="idea.ownVote === -1" [attr.aria-pressed]="idea.ownVote === -1"
+              [attr.aria-label]="voteLabel(idea, -1)" [disabled]="session.busy()" (click)="vote(idea, -1)">
+              <fa-icon [icon]="idea.ownVote === -1 ? icons.down : icons.downOutline"></fa-icon><span>{{ idea.downvotes }}</span>
+            </button>
+          }
+          @if (canAdd()) {
+            <button type="button" class="icon-button remove d-none d-lg-inline-flex" [attr.aria-label]="idea.title + ' van de shortlist'"
+              [disabled]="session.busy()" (click)="remove(idea)">
+              <fa-icon [icon]="icons.remove"></fa-icon>
+            </button>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

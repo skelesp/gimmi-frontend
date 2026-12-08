@@ -38,4 +38,22 @@ describe('CustomToast', () => {
         fixture.nativeElement.querySelector('button.btn-close').click();
         expect(toast.close).toHaveBeenCalled();
     });
+
+    it('without an action: no extra button', () => {
+        expect(fixture.nativeElement.querySelector('.toast-action')).toBeNull();
+    });
+});
+
+describe('CustomToast with an action', () => {
+    it('shows the button; it runs the action through the toast', async () => {
+        await TestBed.configureTestingModule({ imports: [CustomToast] }).compileComponents();
+        const toast = { act: vi.fn().mockName('Toast.act'), close: vi.fn(), text: 'Boek staat op de shortlist.', caption: 'Gelukt!!', type: 'success', action: { label: 'Ongedaan maken', run: vi.fn() } };
+        const fixture = TestBed.createComponent(CustomToast);
+        fixture.componentInstance.toast = toast as unknown as typeof fixture.componentInstance.toast;
+        await fixture.whenStable();
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('.toast-action');
+        expect(button.textContent.trim()).toBe('Ongedaan maken');
+        button.click();
+        expect(toast.act).toHaveBeenCalled();
+    });
 });

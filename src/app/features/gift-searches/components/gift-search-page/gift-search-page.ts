@@ -1,57 +1,99 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, Location } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs/operators';
-import { NgbAlert } from '@ng-bootstrap/ng-bootstrap';
+import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
+import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
+import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
+import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { faChevronLeft, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { ApiProblem } from '../../../../core/api/api-problem';
 import { ProblemNotifier } from '../../../../core/api/problem-notifier';
 import { PageTitle } from '../../../../core/page-title';
 import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
-import { GiftSearch, occasionLabel, recipientName } from '../../gift-search';
-import { GiftSearchesData } from '../../gift-searches-data';
+import { daysUntilText, occasionLabel, participantInitials, participantName, recipientName } from '../../gift-search';
+import { GiftSearchSession } from '../../gift-search-session';
+import { InviteForm } from '../invite-form/invite-form';
+import { PhaseSteps } from '../phase-steps/phase-steps';
+import { Shortlist } from '../shortlist/shortlist';
+import { WishList } from '../wish-list/wish-list';
+import { WishPanel } from '../wish-panel/wish-panel';
 
-/** The page of one gift search (`/gifts/:giftSearchId`): who it is for, when, the budget and who searches along. */
+/**
+ * The page of one gift search (`/gifts/:giftSearchId`, sc-3644): who it is for, when and the budget, who searches along,
+ * the phase, the shortlist and the wish list of the recipient. On a phone the wish list opens over the page; on desktop
+ * it stands next to the shortlist.
+ */
 @Component({
   selector: 'gimmi-gift-search-page',
   templateUrl: './gift-search-page.html',
   styleUrl: './gift-search-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgbAlert, CurrencyPipe, DatePipe, EurosPipe]
+  providers: [GiftSearchSession],
+  imports: [NgbAlert, CurrencyPipe, DatePipe, EurosPipe, FaIconComponent, PhaseSteps, Shortlist, WishList]
 })
 export class GiftSearchPage {
-  private readonly giftSearchId = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('giftSearchId'))));
-  private readonly resource = inject(GiftSearchesData).search(this.giftSearchId);
+  protected readonly session = inject(GiftSearchSession);
+  private location = inject(Location);
+  private modals = inject(NgbModal);
+  private offcanvas = inject(NgbOffcanvas);
+  private injector = inject(Injector);
 
-  protected readonly loading = this.resource.isLoading;
-  protected readonly search = computed(() => this.resource.hasValue() ? this.resource.value() : null);
+  private readonly giftSearchId = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('giftSearchId'))));
+
+  protected readonly icons = { back: faChevronLeft, invite: faUserPlus };
+  protected readonly loading = this.session.searchResource.isLoading;
+  protected readonly search = this.session.search;
   /** 404: the search does not exist or the viewer takes no part in it (the recipient never sees it). */
-  protected readonly notFound = computed(() => ApiProblem.of(this.resource.error())?.status === 404);
+  protected readonly notFound = computed(() => ApiProblem.of(this.session.searchResource.error())?.status === 404);
   protected readonly title = computed(() => {
     const search = this.search();
     return search ? `${occasionLabel(search.occasion)} · ${recipientName(search.recipient)}` : '';
   });
+  protected readonly countdown = computed(() => {
+    const search = this.search();
+    return search ? daysUntilText(search.handoverDate) : '';
+  });
+  /** "2 mee, 1 uitgenodigd". */
+  protected readonly participantSummary = computed(() => {
+    const participants = this.search()?.participants ?? [];
+    const joined = participants.filter(participant => participant.status === 'joined').length;
+    const invited = participants.length - joined;
+    return invited > 0 ? `${joined} mee, ${invited} uitgenodigd` : `${joined} mee`;
+  });
+  protected readonly name = participantName;
+  protected readonly initials = participantInitials;
 
   constructor() {
     const pageTitle = inject(PageTitle);
     const problems = inject(ProblemNotifier);
+    effect(() => this.session.id.set(this.giftSearchId() ?? null));
     effect(() => {
       if (this.title()) pageTitle.set(this.title());
     });
     effect(() => {
-      const problem = ApiProblem.of(this.resource.error());
+      const error = this.session.searchResource.error();
+      const problem = ApiProblem.of(error);
       if (problem && problem.status !== 404) problems.show(problem);
-      else if (this.resource.error() && !problem) console.error(this.resource.error());
+      else if (error && !problem) console.error(error);
     });
   }
 
-  protected participantName(participant: GiftSearch['participants'][number]): string {
-    return participant.person ? `${participant.person.firstName} ${participant.person.lastName}` : (participant.email ?? '');
+  protected back(): void {
+    this.location.back();
   }
 
-  protected initials(participant: GiftSearch['participants'][number]): string {
-    return participant.person
-      ? `${participant.person.firstName[0]}${participant.person.lastName[0]}`
-      : (participant.email ?? '?')[0].toUpperCase();
+  protected openWishes(): void {
+    this.offcanvas.open(WishPanel, {
+      injector: this.injector,
+      position: 'bottom',
+      panelClass: 'wish-panel',
+      ariaLabelledBy: 'wish-panel-title'
+    });
+  }
+
+  protected invite(): void {
+    this.modals.open(InviteForm, { injector: this.injector });
   }
 }

@@ -1,5 +1,5 @@
 import { Service, inject } from '@angular/core';
-import { Toaster, ToastType } from './toaster';
+import { ToastAction, Toaster, ToastType } from './toaster';
 
 type NotificationType = "success" | "warning" | "info" | "error";
 
@@ -8,12 +8,13 @@ export class Notifications {
   private toaster = inject(Toaster);
 
 
-  showNotification(message: string, type: NotificationType, title?: string): void {
-    
+  /** A toast; `action` adds a button such as "Ongedaan maken". */
+  showNotification(message: string, type: NotificationType, title?: string, action?: ToastAction): void {
     this.toaster.open({
       text: message,
       caption: title || this.setTitle(type),
-      type: this.mapToToastType(type)
+      type: this.mapToToastType(type),
+      action
     });
   }
 

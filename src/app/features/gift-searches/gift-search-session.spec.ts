@@ -1,0 +1,286 @@
+import { TestBed } from '@angular/core/testing';
+import { EMPTY, of, throwError } from 'rxjs';
+
+import { ApiProblem } from 'src/app/core/api/api-problem';
+import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
+import { fakeResource } from 'src/app/core/api/resource.testing';
+import { Notifications } from 'src/app/core/notifications';
+import { apiWish } from '../wishes/wish.testing';
+import { Wish } from '../wishes/wish';
+import { GiftIdea, GiftSearch } from './gift-search';
+import { GiftSearchSession, sortIdeas } from './gift-search-session';
+import { GiftSearchesData } from './gift-searches-data';
+import { giftIdea, giftSearch } from './gift-search.testing';
+
+interface Page<T> { items: T[]; nextCursor: string | null }
+
+function resource<T>(initial?: T) {
+  const fake = fakeResource<T>(initial);
+  const reload = vi.fn().mockName('reload');
+  return { ...fake, reload, ref: { ...fake.ref, reload } };
+}
+
+function problem(code: string, status: number) {
+  return new ApiProblem({ code: code as ApiProblem['code'], status, title: code });
+}
+
+// The state of one gift search on its page (sc-3644).
+describe('GiftSearchSession', () => {
+  let session: GiftSearchSession;
+  let data: Record<string, ReturnType<typeof vi.fn>>;
+  let notifications: { showNotification: ReturnType<typeof vi.fn> };
+  let problems: { show: ReturnType<typeof vi.fn> };
+  let search: ReturnType<typeof resource<GiftSearch>>;
+  let ideas: ReturnType<typeof resource<Page<GiftIdea>>>;
+  let wishes: Record<'to-review' | 'hidden' | 'reserved', ReturnType<typeof resource<Page<Wish>>>>;
+
+  const shoes = apiWish({ id: 'w1', title: 'Wandelschoenen' });
+  const coat = apiWish({ id: 'w2', title: 'Regenjas' });
+
+  beforeEach(() => {
+    search = resource(giftSearch());
+    ideas = resource<Page<GiftIdea>>({ items: [], nextCursor: null });
+    wishes = {
+      'to-review': resource<Page<Wish>>({ items: [shoes, coat], nextCursor: null }),
+      hidden: resource<Page<Wish>>({ items: [], nextCursor: null }),
+      reserved: resource<Page<Wish>>({ items: [], nextCursor: null })
+    };
+    data = {
+      search: vi.fn().mockReturnValue(search.ref),
+      ideas: vi.fn().mockReturnValue(ideas.ref),
+      wishes: vi.fn().mockImplementation((_id, filter: keyof typeof wishes) => wishes[filter].ref),
+      addWish: vi.fn().mockName('addWish'),
+      addOwnIdea: vi.fn().mockName('addOwnIdea'),
+      removeIdea: vi.fn().mockName('removeIdea').mockReturnValue(of(undefined)),
+      vote: vi.fn().mockName('vote'),
+      withdrawVote: vi.fn().mockName('withdrawVote').mockReturnValue(EMPTY),
+      hideWish: vi.fn().mockName('hideWish').mockReturnValue(of(undefined)),
+      unhideWish: vi.fn().mockName('unhideWish').mockReturnValue(of(undefined)),
+      invite: vi.fn().mockName('invite')
+    };
+    notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
+    problems = { show: vi.fn().mockName('ProblemNotifier.show') };
+    TestBed.configureTestingModule({
+      providers: [
+        GiftSearchSession,
+        { provide: GiftSearchesData, useValue: data },
+        { provide: Notifications, useValue: notifications },
+        { provide: ProblemNotifier, useValue: problems }
+      ]
+    });
+    session = TestBed.inject(GiftSearchSession);
+    session.id.set('gs1');
+  });
+
+  it('reads the search, the shortlist and the three wish lists for its id', () => {
+    expect((data.search.mock.calls[0][0] as () => string)()).toBe('gs1');
+    expect(data.wishes.mock.calls.map(call => call[1])).toEqual(['to-review', 'hidden', 'reserved']);
+    expect(session.search()).toEqual(giftSearch());
+    expect(session.toReview()).toEqual([shoes, coat]);
+    expect(session.can()?.addIdea).toBe(true);
+    expect(session.recipientFirstName()).toBe('Jan');
+  });
+
+  it('without answers yet: empty lists, no rights, no name', () => {
+    search.value.set(undefined);
+    ideas.value.set(undefined);
+    wishes['to-review'].value.set(undefined);
+    expect(session.search()).toBeNull();
+    expect(session.ideas()).toEqual([]);
+    expect(session.toReview()).toEqual([]);
+    expect(session.can()).toBeNull();
+    expect(session.recipientFirstName()).toBe('');
+  });
+
+  it('shortlistTotal: the sum of the prices, an idea without a price counts as 0', () => {
+    ideas.value.set({ items: [giftIdea(), giftIdea({ id: 'gi2', price: null }), giftIdea({ id: 'gi3', price: { amount: 4500, currency: 'EUR' } })], nextCursor: null });
+    expect(session.shortlistTotal()).toBe(13400);
+  });
+
+  it('addWish: the idea joins the shortlist, the wish leaves the list, and it can be undone', async () => {
+    const idea = giftIdea({ wishId: 'w1' });
+    data.addWish.mockReturnValue(of(idea));
+    expect(await session.addWish(shoes)).toBe(true);
+    expect(data.addWish).toHaveBeenCalledWith('gs1', 'w1');
+    expect(session.ideas()).toEqual([idea]);
+    expect(session.toReview()).toEqual([coat]);
+    expect(session.added()).toBe(1);
+    expect(session.lastStep()).toEqual({ kind: 'added', idea, wish: shoes });
+
+    await session.undo();
+    expect(data.removeIdea).toHaveBeenCalledWith('gs1', 'gi1');
+    expect(session.ideas()).toEqual([]);
+    expect(wishes['to-review'].reload).toHaveBeenCalled();
+    expect(session.lastStep()).toBeNull();
+  });
+
+  it('addWishWithUndo: a toast with "Ongedaan maken" that takes this idea off again', async () => {
+    const idea = giftIdea({ wishId: 'w1' });
+    data.addWish.mockReturnValue(of(idea));
+    await session.addWishWithUndo(shoes);
+    const [message, type, , action] = notifications.showNotification.mock.lastCall!;
+    expect(message).toBe('Wandelschoenen staat op de shortlist.');
+    expect(type).toBe('success');
+    expect(action.label).toBe('Ongedaan maken');
+
+    action.run();
+    await vi.waitFor(() => expect(session.ideas()).toEqual([]));
+    expect(data.removeIdea).toHaveBeenCalledWith('gs1', 'gi1');
+    expect(session.lastStep()).toBeNull();
+  });
+
+  it('addWishWithUndo: no toast when adding fails', async () => {
+    data.addWish.mockReturnValue(throwError(() => problem('validation-failed', 422)));
+    await session.addWishWithUndo(shoes);
+    expect(notifications.showNotification).not.toHaveBeenCalled();
+    expect(problems.show).toHaveBeenCalled();
+  });
+
+  it('hide: "Niet nu" moves the wish aside; undo puts it back', async () => {
+    expect(await session.hide(shoes)).toBe(true);
+    expect(data.hideWish).toHaveBeenCalledWith('gs1', 'w1');
+    expect(session.toReview()).toEqual([coat]);
+    expect(session.hidden()).toEqual([shoes]);
+
+    await session.undo();
+    expect(data.unhideWish).toHaveBeenCalledWith('gs1', 'w1');
+    expect(session.hidden()).toEqual([]);
+    expect(wishes['to-review'].reload).toHaveBeenCalled();
+    expect(session.lastStep()).toBeNull();
+  });
+
+  it('undo without a last step does nothing', async () => {
+    await session.undo();
+    expect(data.removeIdea).not.toHaveBeenCalled();
+    expect(data.unhideWish).not.toHaveBeenCalled();
+  });
+
+  it('removeIdea: an own idea does not reload the wishes', async () => {
+    ideas.value.set({ items: [giftIdea({ kind: 'own', wishId: null })], nextCursor: null });
+    expect(await session.removeIdea(giftIdea({ kind: 'own', wishId: null }))).toBe(true);
+    expect(session.ideas()).toEqual([]);
+    expect(wishes['to-review'].reload).not.toHaveBeenCalled();
+  });
+
+  it('addOwnIdea: on the shortlist and counted', async () => {
+    const own = giftIdea({ id: 'gi2', kind: 'own', wishId: null, title: 'Workshop' });
+    data.addOwnIdea.mockReturnValue(of(own));
+    const draft = { title: 'Workshop', priceCents: 4500, url: null as string | null };
+    expect(await session.addOwnIdea(draft)).toBe(true);
+    expect(data.addOwnIdea).toHaveBeenCalledWith('gs1', draft);
+    expect(session.ideas()).toEqual([own]);
+    expect(session.added()).toBe(1);
+  });
+
+  it('addOwnIdea: false when it fails', async () => {
+    data.addOwnIdea.mockReturnValue(throwError(() => problem('validation-failed', 422)));
+    expect(await session.addOwnIdea({ title: 'x', priceCents: null, url: null })).toBe(false);
+    expect(session.ideas()).toEqual([]);
+  });
+
+  it('vote: the answer replaces the idea and the order follows the thumbs', async () => {
+    const first = giftIdea({ id: 'gi1', addedAt: '2026-12-08T10:00:00Z' });
+    const second = giftIdea({ id: 'gi2', addedAt: '2026-12-08T11:00:00Z' });
+    ideas.value.set({ items: [first, second], nextCursor: null });
+    const voted = { ...second, upvotes: 1, ownVote: 1 as const };
+    data.vote.mockReturnValue(of(voted));
+    await session.vote(second, 1);
+    expect(data.vote).toHaveBeenCalledWith('gs1', 'gi2', 1);
+    expect(session.ideas()).toEqual([voted, first]);
+  });
+
+  it('vote: the same thumb again withdraws the vote and reads the shortlist again', async () => {
+    await session.vote(giftIdea({ ownVote: -1 }), -1);
+    expect(data.withdrawVote).toHaveBeenCalledWith('gs1', 'gi1');
+    expect(data.vote).not.toHaveBeenCalled();
+    expect(ideas.reload).toHaveBeenCalled();
+  });
+
+  it('invite: reads the search again for the new participant', async () => {
+    data.invite.mockReturnValue(of({ id: 'pa2' }));
+    expect(await session.invite({ personId: 'els' })).toBe(true);
+    expect(data.invite).toHaveBeenCalledWith('gs1', { personId: 'els' });
+    expect(search.reload).toHaveBeenCalled();
+  });
+
+  it('a conflict: everything is read again, with a warning that someone else changed the search', async () => {
+    data.addWish.mockReturnValue(throwError(() => problem('conflict', 409)));
+    expect(await session.addWish(shoes)).toBe(false);
+    for (const fake of [search, ideas, wishes['to-review'], wishes.hidden, wishes.reserved]) expect(fake.reload).toHaveBeenCalled();
+    expect(notifications.showNotification).toHaveBeenCalledWith('Iemand anders paste de zoektocht net aan. We laadden ze opnieuw.', 'warning');
+    expect(problems.show).not.toHaveBeenCalled();
+    expect(session.busy()).toBe(false);
+  });
+
+  it('an out-of-date screen (the wish is gone): read again and say why', async () => {
+    data.addWish.mockReturnValue(throwError(() => problem('wish-not-available', 409)));
+    await session.addWish(shoes);
+    expect(ideas.reload).toHaveBeenCalled();
+    expect(problems.show).toHaveBeenCalledWith(expect.objectContaining({ code: 'wish-not-available' }));
+  });
+
+  it('another problem is only shown', async () => {
+    data.invite.mockReturnValue(throwError(() => problem('already-participant', 409)));
+    expect(await session.invite({ email: 'tom@example.com' })).toBe(false);
+    expect(problems.show).toHaveBeenCalledWith(expect.objectContaining({ code: 'already-participant' }));
+    expect(search.reload).not.toHaveBeenCalled();
+  });
+
+  it('an error without a problem: a general message', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    data.hideWish.mockReturnValue(throwError(() => new Error('offline')));
+    expect(await session.hide(shoes)).toBe(false);
+    expect(notifications.showNotification).toHaveBeenCalledWith('Dit lukt nu niet. Probeer het straks opnieuw.', 'error');
+    consoleError.mockRestore();
+  });
+
+  it('the undo of the toast fails: the last step stays', async () => {
+    data.addWish.mockReturnValue(of(giftIdea({ wishId: 'w1' })));
+    await session.addWishWithUndo(shoes);
+    data.removeIdea.mockReturnValue(throwError(() => problem('validation-failed', 422)));
+    notifications.showNotification.mock.lastCall![3].run();
+    await vi.waitFor(() => expect(problems.show).toHaveBeenCalled());
+    expect(session.ideas()).toHaveLength(1);
+    expect(session.lastStep()?.kind).toBe('added');
+  });
+
+  it('undo fails: the last step stays, so it can be tried again', async () => {
+    await session.hide(shoes);
+    data.unhideWish.mockReturnValue(throwError(() => problem('validation-failed', 422)));
+    await session.undo();
+    expect(session.hidden()).toEqual([shoes]);
+    expect(session.lastStep()?.kind).toBe('hidden');
+  });
+
+  it('removing an idea fails: it stays on the shortlist', async () => {
+    ideas.value.set({ items: [giftIdea()], nextCursor: null });
+    data.removeIdea.mockReturnValue(throwError(() => problem('gift-idea-locked', 409)));
+    expect(await session.removeIdea(giftIdea())).toBe(false);
+    expect(session.ideas()).toHaveLength(1);
+  });
+
+  it('a vote that fails changes nothing', async () => {
+    ideas.value.set({ items: [giftIdea()], nextCursor: null });
+    data.vote.mockReturnValue(throwError(() => problem('voting-not-open', 409)));
+    await session.vote(giftIdea(), 1);
+    data.withdrawVote.mockReturnValue(throwError(() => problem('voting-not-open', 409)));
+    await session.vote(giftIdea({ ownVote: 1 }), 1);
+    expect(session.ideas()).toEqual([giftIdea()]);
+    expect(ideas.reload).not.toHaveBeenCalled();
+    expect(problems.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('a write without an id is a programming error', async () => {
+    session.id.set(null);
+    await expect(session.addWish(shoes)).rejects.toThrow('No gift search');
+  });
+});
+
+describe('sortIdeas', () => {
+  it('most thumbs up minus down first, then in the order of adding', () => {
+    const a = giftIdea({ id: 'a', upvotes: 1, downvotes: 1, addedAt: '2026-12-08T10:00:00Z' });
+    const b = giftIdea({ id: 'b', upvotes: 2, downvotes: 0, addedAt: '2026-12-08T12:00:00Z' });
+    const c = giftIdea({ id: 'c', upvotes: 0, downvotes: 0, addedAt: '2026-12-08T09:00:00Z' });
+    expect(sortIdeas([a, b, c]).map(idea => idea.id)).toEqual(['b', 'c', 'a']);
+  });
+});

@@ -37,4 +37,20 @@ describe('ToastContainer', () => {
         await vi.advanceTimersByTimeAsync(Toaster.duration);
         expect(toaster.toasts().length).toBe(0);
     });
+
+    it('a toast with a button: the button runs the action and closes it; it stays twice as long', async () => {
+        const run = vi.fn();
+        toaster.open({ text: 'Boek staat op de shortlist.', caption: 'Gelukt!!', type: 'success', action: { label: 'Ongedaan maken', run } });
+        await fixture.whenStable();
+        fixture.nativeElement.querySelector('.toast-action').click();
+        await fixture.whenStable();
+        expect(run).toHaveBeenCalled();
+        expect(toaster.toasts().length).toBe(0);
+
+        toaster.open({ text: 'x', caption: 'Gelukt!!', type: 'success', action: { label: 'Ongedaan maken', run } });
+        await vi.advanceTimersByTimeAsync(Toaster.duration);
+        expect(toaster.toasts().length).toBe(1);
+        await vi.advanceTimersByTimeAsync(Toaster.duration);
+        expect(toaster.toasts().length).toBe(0);
+    });
 });

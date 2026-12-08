@@ -6,5 +6,8 @@
     </div>
     <div class="toast-body">
         <div [innerHTML]='toast.text'></div>
+        @if (toast.action; as action) {
+            <button type="button" class="btn btn-link btn-sm p-0 mt-1 toast-action" (click)="toast.act()">{{ action.label }}</button>
+        }
     </div>
 </div>

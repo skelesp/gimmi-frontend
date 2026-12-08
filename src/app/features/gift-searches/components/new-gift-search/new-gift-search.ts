@@ -171,6 +171,7 @@ export class NewGiftSearch {
       try {
         const search = await firstValueFrom(this.data.create(this.draft()));
         await this.router.navigate(['/gifts', search.id]);
+        this.notifications.showNotification('Zoektocht aangemaakt. Begin je shortlist.', 'success');
       } catch (error) {
         this.report(error);
       } finally {
