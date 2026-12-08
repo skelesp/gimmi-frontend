@@ -31,13 +31,35 @@ export async function call(method: string, path: string, token?: string, body?: 
   return text ? JSON.parse(text) : null;
 }
 
+// The API allows 30 logins per IP per 15 minutes, and a full run already logs in about 25 times in the UI: the helpers
+// reuse one token per account within a run (sc-3639).
+const tokens = new Map<string, string>();
+
 export async function login(email: string, password: string): Promise<string> {
-  return (await call('POST', 'auth/token', undefined, { email, password })).token;
+  const known = tokens.get(email);
+  if (known) return known;
+  const token: string = (await call('POST', 'auth/token', undefined, { email, password })).token;
+  tokens.set(email, token);
+  return token;
+}
+
+/** Runs `work` with the token of the account; a token that no longer works (401) is replaced once. */
+async function withToken<T>(account: SmokeAccount, work: (token: string) => Promise<T>): Promise<T> {
+  try {
+    return await work(await login(account.email, account.password));
+  } catch (err) {
+    if (!/ -> 401 /.test((err as Error).message)) throw err;
+    tokens.delete(account.email);
+    return work(await login(account.email, account.password));
+  }
 }
 
 /** Removes all wishes of the account (including the reservations and ideas of others on them). Returns the count. */
 export async function clearWishes(account: SmokeAccount): Promise<number> {
-  const token = await login(account.email, account.password);
+  return withToken(account, token => clearWishesWith(account, token));
+}
+
+async function clearWishesWith(account: SmokeAccount, token: string): Promise<number> {
   const ids: string[] = [];
   let cursor: string | null = null;
   do {
@@ -60,6 +82,7 @@ export async function removeAccount(email: string, password = smokePassword): Pr
     throw err;
   }
   await call('DELETE', 'me', token);
+  tokens.delete(email);
 }
 
 /**
@@ -67,7 +90,10 @@ export async function removeAccount(email: string, password = smokePassword): Pr
  * Returns the count.
  */
 export async function clearGiftSearches(account: SmokeAccount): Promise<number> {
-  const token = await login(account.email, account.password);
+  return withToken(account, clearGiftSearchesWith);
+}
+
+async function clearGiftSearchesWith(token: string): Promise<number> {
   const ids: string[] = [];
   let cursor: string | null = null;
   do {
