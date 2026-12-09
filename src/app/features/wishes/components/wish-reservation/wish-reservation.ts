@@ -4,20 +4,21 @@ import { Router } from '@angular/router';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom } from 'rxjs';
 import { Notifications } from 'src/app/core/notifications';
+import type { ToastAction } from 'src/app/core/toaster';
 import { ApiProblem } from 'src/app/core/api/api-problem';
 import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
 import type { Schema } from 'src/app/core/api/api-types';
 import { Wish } from '../../wish';
 import { WishesData } from '../../wishes-data';
-import { GiftSearchSummary, daysUntilText, dutchDay, occasionLabel, occasionOptions } from '../../../gift-searches/gift-search';
+import { GiftSearchSummary, daysUntilText, dutchDay, isRunning, occasionLabel, occasionOptions, phaseLabel } from '../../../gift-searches/gift-search';
 import { GiftSearchesData } from '../../../gift-searches/gift-searches-data';
 import { CursorPointer } from '../../../../shared/directives/cursor-pointer';
 
 
 /**
  * "Reserveer": a reservation with handover date and occasion (sc-1892), which is a search with one participant
- * (sc-3658). When the viewer already searches a gift for the recipient, the wish can go on the shortlist of that
- * search instead (sc-3739); only a search in `choosing` takes ideas.
+ * (sc-3658). When the viewer already has a running search for the recipient, the wish can be reserved as part of that
+ * gift instead, or, while the search is `choosing`, go on its shortlist first (sc-3739).
  */
 @Component({
     selector: 'gimmi-wish-reservation',
@@ -47,9 +48,9 @@ export class WishReservation {
   }
 
   private readonly searchPage = this.giftSearches.forRecipient(() => this.receiverId());
-  /** The viewer's searches for the recipient that still take ideas, soonest handover first (the server sorts). */
+  /** The viewer's running searches for the recipient (own reservations included), soonest handover first. */
   protected readonly searches = computed(() =>
-    (this.searchPage.hasValue() ? this.searchPage.value()?.items ?? [] : []).filter(search => search.phase === 'choosing'));
+    (this.searchPage.hasValue() ? this.searchPage.value()?.items ?? [] : []).filter(isRunning));
   protected readonly adding = signal(false);
   /** The occasion stays empty (`''`) until the visitor picks one. */
   protected readonly reservation = signal({
@@ -68,6 +69,20 @@ export class WishReservation {
     return `${occasionLabel(search.occasion)} · ${dutchDay(search.handoverDate, 'day-month')}`;
   }
   protected readonly daysUntilText = daysUntilText;
+  protected readonly phaseLabel = phaseLabel;
+
+  /** Reserves the wish as part of the gift of a running search; the search gives the handover date and occasion. */
+  protected reserveInSearch(search: GiftSearchSummary): void {
+    const reservation = { handoverDate: search.handoverDate, occasion: search.occasion, giftSearchId: search.id };
+    this.wishService.addReservation(this.wish, reservation).subscribe(wish =>
+      this.notificationService.showNotification(`${wish.title} is gereserveerd voor je zoektocht.`, 'success', 'Gereserveerd',
+        this.toSearch(search)));
+    this.activeModal.close();
+  }
+
+  private toSearch(search: GiftSearchSummary): ToastAction {
+    return { label: 'Naar de zoektocht', run: (): void => void this.router.navigate(['/gifts', search.id]) };
+  }
 
   /** Puts the wish on the shortlist of an existing search instead of reserving it. */
   protected async addToSearch(search: GiftSearchSummary): Promise<void> {
@@ -86,10 +101,8 @@ export class WishReservation {
     } finally {
       this.adding.set(false);
     }
-    this.notificationService.showNotification(`${this.wish.title} staat op de shortlist van je zoektocht.`, 'success', 'Op de shortlist', {
-      label: 'Naar de zoektocht',
-      run: () => void this.router.navigate(['/gifts', search.id])
-    });
+    this.notificationService.showNotification(`${this.wish.title} staat op de shortlist van je zoektocht.`, 'success', 'Op de shortlist',
+      this.toSearch(search));
     this.activeModal.close();
   }
 

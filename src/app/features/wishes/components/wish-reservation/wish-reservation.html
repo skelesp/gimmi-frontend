@@ -10,21 +10,28 @@
     @if (searches().length > 0) {
       <section class="searches" aria-labelledby="searches-title">
         <h4 class="h6" id="searches-title">Je zoekt al een cadeau voor {{wish.receiver.firstName}}</h4>
-        <p class="small text-muted mb-2">Zet {{wish.title}} op de shortlist van je zoektocht in plaats van meteen te reserveren.</p>
+        <p class="small text-muted mb-2">Reserveer {{wish.title}} als deel van dat cadeau, of zet het eerst op de shortlist om het samen te bekijken.</p>
         <ul class="list-unstyled mb-0">
           @for (search of searches(); track search.id) {
             <li class="search">
               <span class="search-text">
                 {{ searchLabel(search) }}
                 <span class="text-muted small">({{ daysUntilText(search.handoverDate) }})</span>
+                <span class="badge rounded-pill text-bg-light">{{ phaseLabel(search.phase) }}</span>
               </span>
-              <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="adding()"
-                [attr.aria-label]="'Op de shortlist van ' + searchLabel(search)" (click)="addToSearch(search)">Op de shortlist</button>
+              <span class="search-actions">
+                @if (search.phase === 'choosing') {
+                  <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="adding()"
+                    [attr.aria-label]="'Op de shortlist van ' + searchLabel(search)" (click)="addToSearch(search)">Op de shortlist</button>
+                }
+                <button type="button" class="btn btn-danger btn-sm" [disabled]="adding()"
+                  [attr.aria-label]="'Reserveer voor ' + searchLabel(search)" (click)="reserveInSearch(search)">Reserveer hierin</button>
+              </span>
             </li>
           }
         </ul>
       </section>
-      <h4 class="h6 mt-3">Of reserveer meteen</h4>
+      <h4 class="h6 mt-3">Of reserveer apart</h4>
     }
     <div class="mb-3">
       <label for="handoverDate" class="form-control-label">Wanneer geef je het cadeau aan {{wish.receiver.firstName}}?</label>

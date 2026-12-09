@@ -489,9 +489,18 @@ export interface paths {
          *     - Once the handover date has come (`received`), the reservation can no longer be changed (409
          *       `wish-received`).
          *     - A reservation is a gift search (sc-3658): without `giftSearchId` a new search with the viewer as only
-         *       participant, in `buying`; with `giftSearchId` the wish joins that running search of the viewer for the
-         *       same recipient (422 `gift-search-not-found` if the viewer takes no part in it, 409 `gift-search-mismatch`
-         *       if it is for someone else or handed over). The answer gives the search in `reservation.giftSearchId`.
+         *       participant (owner), the wish as its gift and the viewer buying it, in `buying` (`handed-over` when the
+         *       handover date has come). The search has the handover date and the occasion of the request (`other`
+         *       when it has none).
+         *     - With `giftSearchId` the wish joins that running search of the viewer for the same recipient, as part of
+         *       the gift (ticked, the viewer buying it; a wish on the shortlist keeps its idea). The reservation gets
+         *       the handover date and occasion **of the search**; those in the request are not used (422
+         *       `gift-search-not-found` if the viewer takes no part in it, 409 `gift-search-mismatch` if it is for
+         *       someone else or handed over).
+         *     - Changing one's own reservation of a search changes the search as well: its handover date, its occasion
+         *       when one is given, and the handover date of every reservation of its gift. Not when the viewer left
+         *       the search or it is handed over: then only the reservation changes.
+         *     - The answer gives the search in `reservation.giftSearchId`. Nothing is created for a 403, 409 or 412.
          */
         put: operations["reserveWish"];
         post?: never;
@@ -501,6 +510,9 @@ export interface paths {
          *     and only while the wish is `reserved`.
          *
          *     - The receiver always gets 403, whether or not the wish is reserved, so the answer does not tell them.
+         *     - A reservation of a gift search (sc-3658): the wish leaves the gift (unticked, its purchase gone; it
+         *       stays on the shortlist). When nothing is ticked any more, a search that was buying is `choosing` again.
+         *       A search that was only this reservation (one participant, no other idea) is deleted.
          *     - Anyone else gets 404 if there is no reservation, and 403 if it is someone else's.
          */
         delete: operations["unreserveWish"];
@@ -1477,9 +1489,10 @@ export interface components {
             occasion?: components["schemas"]["Occasion"] | null;
             /**
              * @description Add the reservation to this running gift search of the viewer for the same recipient (sc-3658; find it
-             *     with `GET /gift-searches?receiverId=…`). Left out = a new gift search with the viewer as only
-             *     participant, in the phase `buying`. Only on a new reservation; when changing your own reservation it
-             *     must be left out or equal to the current search.
+             *     with `GET /gift-searches?receiverId=…`); the reservation then has the handover date and occasion of
+             *     the search. Left out = a new gift search with the viewer as only participant, in the phase `buying`.
+             *     Only on a new reservation; when changing your own reservation it must be left out or equal to the
+             *     current search (otherwise 409 `gift-search-mismatch`).
              * @example 6750a1b2c3d4e5f607182930
              */
             giftSearchId?: string;
@@ -3586,7 +3599,9 @@ export interface operations {
              * @description - `wish-already-reserved`: another giver has reserved the wish.
              *     - `wish-received`: the handover date of the viewer's own reservation has come.
              *     - `wish-fulfilled`: the wish is fulfilled.
-             *     - `gift-search-mismatch`: `giftSearchId` is a search for someone else, or handed over.
+             *     - `gift-search-mismatch`: `giftSearchId` is a search for someone else, or handed over; or, when
+             *       changing one's own reservation, another search than the one it belongs to.
+             *     - `conflict`: the gift search changed while reserving; nothing is reserved.
              */
             409: {
                 headers: {

@@ -128,9 +128,11 @@ describe('WishReservation', () => {
     describe('existing searches for the recipient', () => {
         const birthday = giftSearchSummary({ id: 'gs1', recipient: { person: { id: 'ria', firstName: 'Ria', lastName: 'Receiver' } }, occasion: 'birthday', handoverDate: '2027-02-14' });
         const christmas = giftSearchSummary({ id: 'gs2', occasion: 'christmas', handoverDate: '2026-12-25', phase: 'buying' });
+        const done = giftSearchSummary({ id: 'gs3', occasion: 'saint-nicholas', handoverDate: '2026-12-06', phase: 'handed-over' });
 
-        function searchButton(): HTMLButtonElement | undefined {
-            return Array.from(el().querySelectorAll<HTMLButtonElement>('.search button')).find(b => b.textContent.trim() === 'Op de shortlist');
+        function searchButton(label = 'Op de shortlist', row = 0): HTMLButtonElement | undefined {
+            return Array.from(el().querySelectorAll('.search')[row]?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+                .find(b => b.textContent.trim() === label);
         }
 
         it('asks for the searches of the recipient of the wish', () => {
@@ -138,22 +140,39 @@ describe('WishReservation', () => {
             expect(personId()).toBe('ria');
         });
 
-        it('none in choosing: only the reservation form', async () => {
-            searchPage.value.set({ items: [christmas], nextCursor: null });
+        it('none running (only handed over): only the reservation form', async () => {
+            searchPage.value.set({ items: [done], nextCursor: null });
             await fixture.whenStable();
             expect(el().querySelector('.searches')).toBeNull();
-            expect(el().textContent).not.toContain('Of reserveer meteen');
+            expect(el().textContent).not.toContain('Of reserveer apart');
         });
 
-        it('a search in choosing: listed above the form; a search in buying (or a reservation) is not', async () => {
-            searchPage.value.set({ items: [christmas, birthday], nextCursor: null });
+        it('the running searches above the form: in choosing also "Op de shortlist", otherwise only "Reserveer hierin"', async () => {
+            searchPage.value.set({ items: [christmas, birthday, done], nextCursor: null });
             await fixture.whenStable();
             const searches = el().querySelector('.searches');
             expect(searches.textContent).toContain('Je zoekt al een cadeau voor Ria');
             const rows = Array.from(searches.querySelectorAll('.search')).map(row => row.textContent.replace(/\s+/g, ' ').trim());
-            expect(rows).toHaveLength(1);
-            expect(rows[0]).toContain('Verjaardag · 14 februari');
-            expect(el().textContent).toContain('Of reserveer meteen');
+            expect(rows).toHaveLength(2);
+            expect(rows[0]).toMatch(/^Kerstmis · 25 december .*\)\s*Kopen\s*Reserveer hierin$/);
+            expect(rows[1]).toMatch(/^Verjaardag · 14 februari .*\)\s*Kiezen\s*Op de shortlist\s*Reserveer hierin$/);
+            expect(el().textContent).toContain('Of reserveer apart');
+        });
+
+        it('"Reserveer hierin": reserves in that search with its date and occasion, reports it and closes the popup', async () => {
+            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+            wishService.addReservation.mockImplementation((w: Wish) => of(w));
+            searchPage.value.set({ items: [christmas], nextCursor: null });
+            await fixture.whenStable();
+            searchButton('Reserveer hierin')!.click();
+
+            expect(wishService.addReservation).toHaveBeenCalledWith(fixture.componentInstance.wish,
+                { handoverDate: '2026-12-25', occasion: 'christmas', giftSearchId: 'gs2' });
+            const [message, type, title, action] = notifications.showNotification.mock.calls[0];
+            expect([message, type, title]).toEqual(['Fiets is gereserveerd voor je zoektocht.', 'success', 'Gereserveerd']);
+            action.run();
+            expect(navigate).toHaveBeenCalledWith(['/gifts', 'gs2']);
+            expect(activeModal.close).toHaveBeenCalled();
         });
 
         it('"Op de shortlist": adds the wish, reports it with a way to the search, and closes the popup', async () => {
