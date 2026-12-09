@@ -11,8 +11,9 @@ import { Thumb } from '../thumb/thumb';
 
 /**
  * The wish list of the recipient within the search (sc-3644): what is still to review (✕ "Niet nu", + on the shortlist),
- * what is reserved (not addable) and what the viewer put aside ("Niet nu", with "Terugzetten"). As rows in the phone
- * panel; as a grid with tabs on desktop, where a card can also be dragged onto the shortlist.
+ * what the viewer put aside ("Niet nu", with "Terugzetten") and, apart from the rest, what is already reserved elsewhere
+ * (not addable, sc-3722). As rows with sections in the phone panel; as a grid with tabs on desktop, where a card can
+ * also be dragged onto the shortlist.
  */
 @Component({
   selector: 'gimmi-wish-list',
@@ -30,7 +31,7 @@ export class WishList {
   readonly leave = output<void>();
 
   protected readonly icons = { hide: faXmark, add: faPlus, back: faRotateLeft };
-  protected readonly tab = signal<'to-review' | 'hidden'>('to-review');
+  protected readonly tab = signal<'to-review' | 'hidden' | 'reserved'>('to-review');
   protected readonly canAdd = computed(() => !!this.session.can()?.addIdea);
   protected readonly others = otherSearchesText;
 
