@@ -7,6 +7,25 @@
 
 <form class="form" (submit)="saveReservation($event)" novalidate>
   <div class="modal-body" id="modal-body" style="color:#000000">
+    @if (searches().length > 0) {
+      <section class="searches" aria-labelledby="searches-title">
+        <h4 class="h6" id="searches-title">Je zoekt al een cadeau voor {{wish.receiver.firstName}}</h4>
+        <p class="small text-muted mb-2">Zet {{wish.title}} op de shortlist van je zoektocht in plaats van meteen te reserveren.</p>
+        <ul class="list-unstyled mb-0">
+          @for (search of searches(); track search.id) {
+            <li class="search">
+              <span class="search-text">
+                {{ searchLabel(search) }}
+                <span class="text-muted small">({{ daysUntilText(search.handoverDate) }})</span>
+              </span>
+              <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="adding()"
+                [attr.aria-label]="'Op de shortlist van ' + searchLabel(search)" (click)="addToSearch(search)">Op de shortlist</button>
+            </li>
+          }
+        </ul>
+      </section>
+      <h4 class="h6 mt-3">Of reserveer meteen</h4>
+    }
     <div class="mb-3">
       <label for="handoverDate" class="form-control-label">Wanneer geef je het cadeau aan {{wish.receiver.firstName}}?</label>
       <input type="date" class="form-control" id="handoverDate" ngbAutofocus [formField]="reservationForm.handoverDate">

@@ -1,8 +1,9 @@
 import type { Mock } from 'vitest';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 import { Notifications } from 'src/app/core/notifications';
 import { AuthStore } from 'src/app/core/auth/auth-store';
@@ -11,14 +12,23 @@ import { Wish } from 'src/app/features/wishes/wish';
 import { WishesData } from '../../wishes-data';
 import { WishReservation } from './wish-reservation';
 import { apiWish } from 'src/app/features/wishes/wish.testing';
+import { fakeResource } from 'src/app/core/api/resource.testing';
+import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
+import { ApiProblem } from 'src/app/core/api/api-problem';
+import type { Schema } from 'src/app/core/api/api-types';
+import { GiftSearchesData } from 'src/app/features/gift-searches/gift-searches-data';
+import { giftIdea, giftSearchSummary } from 'src/app/features/gift-searches/gift-search.testing';
 
-// Reservation popup with handover date and occasion (sc-1892).
+// Reservation popup with handover date and occasion (sc-1892), or the shortlist of an existing search (sc-3739).
 describe('WishReservation', () => {
     const ria = { id: 'ria', firstName: 'Ria', lastName: 'Receiver' };
     let fixture: ComponentFixture<WishReservation>;
     let activeModal: Record<string, Mock>;
     let wishService: Record<string, Mock>;
     let notifications: Record<string, Mock>;
+    let searchPage: ReturnType<typeof fakeResource<Schema<'GiftSearchPage'>>>;
+    let giftSearches: Record<string, Mock>;
+    let problems: Record<string, Mock>;
 
     function el(): HTMLElement { return fixture.nativeElement; }
     function button(): HTMLButtonElement { return el().querySelector('button[type="submit"]'); }
@@ -43,13 +53,22 @@ describe('WishReservation', () => {
         notifications = {
             showNotification: vi.fn().mockName("Notifications.showNotification")
         };
+        searchPage = fakeResource<Schema<'GiftSearchPage'>>();
+        giftSearches = {
+            forRecipient: vi.fn().mockName('GiftSearchesData.forRecipient').mockReturnValue(searchPage.ref),
+            addWish: vi.fn().mockName('GiftSearchesData.addWish')
+        };
+        problems = { show: vi.fn().mockName('ProblemNotifier.show') };
         await TestBed.configureTestingModule({
     imports: [WishReservation],
     providers: [
         { provide: NgbActiveModal, useValue: activeModal },
         { provide: AuthStore, useValue: fakeAuthStore(testUser({ id: 'rob', firstName: 'Rob', lastName: 'Reservator', fullName: 'Rob Reservator', email: 'rob@gimmi.be' })) },
         { provide: WishesData, useValue: wishService },
-        { provide: Notifications, useValue: notifications }
+        { provide: Notifications, useValue: notifications },
+        { provide: GiftSearchesData, useValue: giftSearches },
+        { provide: ProblemNotifier, useValue: problems },
+        provideRouter([])
     ]
 }).compileComponents();
         fixture = TestBed.createComponent(WishReservation);
@@ -104,5 +123,68 @@ describe('WishReservation', () => {
         el().querySelector<HTMLButtonElement>('button.btn-close').click();
         expect(vi.mocked(activeModal.dismiss).mock.calls).toEqual([['Cancel'], ['Cross click']]);
         expect(wishService.addReservation).not.toHaveBeenCalled();
+    });
+
+    describe('existing searches for the recipient', () => {
+        const birthday = giftSearchSummary({ id: 'gs1', recipient: { person: { id: 'ria', firstName: 'Ria', lastName: 'Receiver' } }, occasion: 'birthday', handoverDate: '2027-02-14' });
+        const christmas = giftSearchSummary({ id: 'gs2', occasion: 'christmas', handoverDate: '2026-12-25', phase: 'buying' });
+
+        function searchButton(): HTMLButtonElement | undefined {
+            return Array.from(el().querySelectorAll<HTMLButtonElement>('.search button')).find(b => b.textContent.trim() === 'Op de shortlist');
+        }
+
+        it('asks for the searches of the recipient of the wish', () => {
+            const personId = giftSearches.forRecipient.mock.calls[0][0] as () => string | null;
+            expect(personId()).toBe('ria');
+        });
+
+        it('none in choosing: only the reservation form', async () => {
+            searchPage.value.set({ items: [christmas], nextCursor: null });
+            await fixture.whenStable();
+            expect(el().querySelector('.searches')).toBeNull();
+            expect(el().textContent).not.toContain('Of reserveer meteen');
+        });
+
+        it('a search in choosing: listed above the form; a search in buying (or a reservation) is not', async () => {
+            searchPage.value.set({ items: [christmas, birthday], nextCursor: null });
+            await fixture.whenStable();
+            const searches = el().querySelector('.searches');
+            expect(searches.textContent).toContain('Je zoekt al een cadeau voor Ria');
+            const rows = Array.from(searches.querySelectorAll('.search')).map(row => row.textContent.replace(/\s+/g, ' ').trim());
+            expect(rows).toHaveLength(1);
+            expect(rows[0]).toContain('Verjaardag · 14 februari');
+            expect(el().textContent).toContain('Of reserveer meteen');
+        });
+
+        it('"Op de shortlist": adds the wish, reports it with a way to the search, and closes the popup', async () => {
+            const router = TestBed.inject(Router);
+            const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+            giftSearches.addWish.mockReturnValue(of(giftIdea()));
+            searchPage.value.set({ items: [birthday], nextCursor: null });
+            await fixture.whenStable();
+            searchButton()!.click();
+            await fixture.whenStable();
+
+            expect(giftSearches.addWish).toHaveBeenCalledWith('gs1', 'w1');
+            expect(wishService.addReservation).not.toHaveBeenCalled();
+            const [message, type, title, action] = notifications.showNotification.mock.calls[0];
+            expect([message, type, title]).toEqual(['Fiets staat op de shortlist van je zoektocht.', 'success', 'Op de shortlist']);
+            expect(action.label).toBe('Naar de zoektocht');
+            action.run();
+            expect(navigate).toHaveBeenCalledWith(['/gifts', 'gs1']);
+            expect(activeModal.close).toHaveBeenCalled();
+        });
+
+        it('a problem is reported and the popup stays open', async () => {
+            giftSearches.addWish.mockReturnValue(throwError(() => new ApiProblem({ title: 'Conflict', status: 409, code: 'already-on-shortlist' } as Schema<'Problem'>)));
+            searchPage.value.set({ items: [birthday], nextCursor: null });
+            await fixture.whenStable();
+            searchButton()!.click();
+            await fixture.whenStable();
+
+            expect(problems.show).toHaveBeenCalled();
+            expect(activeModal.close).not.toHaveBeenCalled();
+            expect(searchButton()!.disabled).toBe(false);
+        });
     });
 });
