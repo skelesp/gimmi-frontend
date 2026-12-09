@@ -75,8 +75,11 @@ export class WishesData {
     );
   }
 
-  /** Reserves the wish for the viewer, or changes the viewer's own reservation. The giver comes from the token. */
-  public addReservation(wish: Wish, reservation: { handoverDate: string; occasion: Schema<'Occasion'> }) : Observable<Wish> {
+  /**
+   * Reserves the wish for the viewer, or changes the viewer's own reservation. The giver comes from the token. With
+   * `giftSearchId` the wish joins the gift of that running search, with its handover date and occasion (sc-3658).
+   */
+  public addReservation(wish: Wish, reservation: Schema<'ReservationRequest'>) : Observable<Wish> {
     return this.api.put('/wishes/{wishId}/reservation', { path: { wishId: wish.id }, body: reservation }).pipe(
       tap(reserved => this.replaceInView(reserved)),
       this.showProblem(() => this.reloadWish(wish))

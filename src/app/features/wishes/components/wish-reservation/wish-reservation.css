@@ -1,0 +1,28 @@
+.searches {
+  border-bottom: 1px solid var(--bs-border-color);
+  padding-bottom: 12px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.search-text .badge {
+  margin-left: 6px;
+}
+
+.search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.search .btn {
+  min-height: 44px;
+}
