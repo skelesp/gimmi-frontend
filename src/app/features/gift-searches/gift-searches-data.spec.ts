@@ -5,7 +5,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { environment } from 'src/environments/environment';
 import { GiftSearchesData } from './gift-searches-data';
-import { giftIdea, giftSearch } from './gift-search.testing';
+import { giftIdea, giftSearch, giftSearchSummary } from './gift-search.testing';
 
 describe('GiftSearchesData', () => {
   let data: GiftSearchesData;
@@ -85,6 +85,16 @@ describe('GiftSearchesData', () => {
     await Promise.resolve();
     TestBed.tick();
     expect(page.value()).toEqual({ items: [], nextCursor: null });
+  });
+
+  it('inPhases: GET /gift-searches with the phases comma-separated and a page of 100', async () => {
+    const page = TestBed.runInInjectionContext(() => data.inPhases(['choosing', 'buying']));
+    TestBed.tick();
+    http.expectOne(environment.apiV2Url + 'gift-searches?phase=choosing,buying&limit=100')
+      .flush({ items: [giftSearchSummary()], nextCursor: null });
+    await Promise.resolve();
+    TestBed.tick();
+    expect(page.value()?.items).toEqual([giftSearchSummary()]);
   });
 
   it('ideas and wishes: GET the shortlist and the wishes with a filter, idle without an id', async () => {

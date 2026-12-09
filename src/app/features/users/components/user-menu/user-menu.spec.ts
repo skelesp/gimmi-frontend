@@ -30,4 +30,14 @@ describe('UserMenu', () => {
         expect(fixture.nativeElement.textContent).toContain('Ilse');
     });
 
+    it('links to the wish list, the Cadeau planner and the account, in that order', () => {
+        const links = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('a'))
+            .map(link => [link.textContent.trim(), link.getAttribute('href')]);
+        expect(links).toEqual([
+            ['Mijn wensenlijst', '/people/u1'],
+            ['Cadeau planner', '/gifts'],
+            ['Mijn gegevens', '/users/u1']
+        ]);
+    });
+
 });
