@@ -6,14 +6,17 @@ import type { Schema } from '../../core/api/api-types';
 import { ProblemNotifier } from '../../core/api/problem-notifier';
 import { Notifications } from '../../core/notifications';
 import { Wish } from '../wishes/wish';
-import { GiftIdea, OwnIdeaDraft, recipientFirstName } from './gift-search';
+import { GiftIdea, OwnIdeaDraft, isLocked, recipientFirstName } from './gift-search';
 import { GiftSearchesData } from './gift-searches-data';
 
 /** The last thing done to the wish list of the search, so it can be undone ("Terug"). */
 export type LastStep = { kind: 'added'; idea: GiftIdea; wish: Wish } | { kind: 'hidden'; wish: Wish };
 
 // Codes after which the screen no longer matches the server: read everything again.
-const staleCodes = new Set(['conflict', 'precondition-failed', 'wish-not-available', 'already-on-shortlist', 'gift-search-phase', 'not-found']);
+const staleCodes = new Set([
+  'conflict', 'precondition-failed', 'wish-not-available', 'already-on-shortlist', 'gift-search-phase', 'not-found',
+  'nothing-selected', 'gift-idea-locked'
+]);
 
 /** The order of the server: most thumbs up minus down first, then in the order of adding. */
 export function sortIdeas(ideas: GiftIdea[]): GiftIdea[] {
@@ -56,6 +59,11 @@ export class GiftSearchSession {
     const search = this.search();
     return search ? recipientFirstName(search.recipient) : '';
   });
+
+  /** The ticked ideas: what the gift will be (choosing) or is (from buying on). */
+  readonly gift = computed(() => this.ideas().filter(idea => idea.selected));
+  /** The sum of the gift in cents; ideas without a price count as 0. */
+  readonly giftTotal = computed(() => this.gift().reduce((sum, idea) => sum + (idea.price?.amount ?? 0), 0));
 
   readonly lastStep = signal<LastStep | null>(null);
   /** Counts up on every addition, so the shortlist can show it (a short animation). */
@@ -144,6 +152,66 @@ export class GiftSearchSession {
     }
     const updated = await this.run(this.data.vote(this.requireId(), idea.id, value));
     if (updated) this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
+  }
+
+  /** Ticks an idea or unticks it; the search is read again for its total and what may be done now. */
+  async select(idea: GiftIdea, selected: boolean): Promise<boolean> {
+    const updated = await this.run(this.data.select(this.requireId(), idea.id, selected));
+    if (!updated) return false;
+    this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
+    this.searchResource.reload();
+    return true;
+  }
+
+  /** Ticks exactly these ideas (a suggestion of the Selectiehulp); a bought part stays ticked. */
+  async selectOnly(ideaIds: string[]): Promise<boolean> {
+    const wanted = new Set(ideaIds);
+    for (const idea of this.ideas()) {
+      if (idea.selected === wanted.has(idea.id) || isLocked(idea)) continue;
+      if (!(await this.select(idea, wanted.has(idea.id)))) return false;
+    }
+    return true;
+  }
+
+  /** "Kies dit cadeau": the wishes are reserved and the search goes to buying. */
+  async choose(): Promise<boolean> {
+    const search = await this.run(this.data.choose(this.requireId()));
+    if (!search) return false;
+    this.searchResource.value.set(search);
+    this.ideasResource.reload();
+    return true;
+  }
+
+  /** "Keuze wijzigen": back to choosing. */
+  async reopenChoice(): Promise<boolean> {
+    if (!(await this.done(this.data.reopenChoice(this.requireId())))) return false;
+    this.reloadAll();
+    return true;
+  }
+
+  /** "Ik koop het" or bought; when the last part is bought the search goes to handing over by itself. */
+  async purchase(idea: GiftIdea, bought: boolean): Promise<boolean> {
+    const updated = await this.run(this.data.purchase(this.requireId(), idea.id, bought));
+    if (!updated) return false;
+    this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
+    this.searchResource.reload();
+    return true;
+  }
+
+  /** The part is no longer taken on or bought; handing over goes back to buying. */
+  async cancelPurchase(idea: GiftIdea): Promise<boolean> {
+    if (!(await this.done(this.data.cancelPurchase(this.requireId(), idea.id)))) return false;
+    this.setIdeas(ideas => ideas.map(other => other.id === idea.id ? { ...other, purchase: null } : other));
+    this.searchResource.reload();
+    return true;
+  }
+
+  /** "Het cadeau is afgegeven". */
+  async handOver(): Promise<boolean> {
+    const search = await this.run(this.data.handOver(this.requireId()));
+    if (!search) return false;
+    this.searchResource.value.set(search);
+    return true;
   }
 
   /** Adds someone who searches along; the search is read again for the new participant. */

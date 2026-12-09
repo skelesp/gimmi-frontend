@@ -4621,6 +4621,7 @@ export interface operations {
             /** @description The idea with its purchase. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -4643,7 +4644,6 @@ export interface operations {
                 };
             };
             415: components["responses"]["UnsupportedMediaType"];
-            501: components["responses"]["NotImplemented"];
         };
     };
     cancelPurchase: {
@@ -4682,7 +4682,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["NotImplemented"];
         };
     };
     chooseGift: {
@@ -4703,6 +4702,7 @@ export interface operations {
             /** @description The search, now in `buying`. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -4725,7 +4725,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["NotImplemented"];
         };
     };
     reopenChoice: {
@@ -4762,7 +4761,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["NotImplemented"];
         };
     };
     confirmHandover: {
@@ -4783,6 +4781,7 @@ export interface operations {
             /** @description The search, now `handed-over`. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -4801,7 +4800,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            501: components["responses"]["NotImplemented"];
         };
     };
 }

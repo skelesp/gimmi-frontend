@@ -5,8 +5,9 @@ import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { faThumbsDown as faThumbsDownOutline, faThumbsUp as faThumbsUpOutline } from '@fortawesome/free-regular-svg-icons';
 import { faGift, faListUl, faPlus, faThumbsDown, faThumbsUp, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
-import { GiftIdea, wishDragType } from '../../gift-search';
+import { GiftIdea, isLocked, wishDragType } from '../../gift-search';
 import { GiftSearchSession } from '../../gift-search-session';
+import { GiftBar } from '../gift-bar/gift-bar';
 import { IdeaDetails } from '../idea-details/idea-details';
 import { OwnIdeaForm } from '../own-idea-form/own-idea-form';
 import { Thumb } from '../thumb/thumb';
@@ -15,13 +16,14 @@ import { Thumb } from '../thumb/thumb';
  * The shortlist of the phase Kiezen (sc-3644): one line per idea with photo, title, price and the thumbs (from 2
  * participants on), sorted on thumbs up minus down. A tap opens "Idee bekijken"; on desktop ✕ is on the tile too.
  * Adding: "Uit de wenslijst" (`openWishes`, phone) and "Eigen idee"; on desktop also by dropping a wish here.
+ * The tick puts an idea in the gift, with the budget bar and "Kies dit cadeau" below the list (sc-3652).
  */
 @Component({
   selector: 'gimmi-shortlist',
   templateUrl: './shortlist.html',
   styleUrl: './shortlist.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CurrencyPipe, EurosPipe, FaIconComponent, Thumb]
+  imports: [CurrencyPipe, EurosPipe, FaIconComponent, GiftBar, Thumb]
 })
 export class Shortlist {
   protected readonly session = inject(GiftSearchSession);
@@ -47,6 +49,19 @@ export class Shortlist {
 
   protected addOwnIdea(): void {
     this.modals.open(OwnIdeaForm, { injector: this.injector, fullscreen: 'sm' });
+  }
+
+  protected readonly locked = isLocked;
+
+  protected lockedTitle(idea: GiftIdea): string | null {
+    return isLocked(idea) ? 'Gekocht: annuleer eerst de aankoop' : null;
+  }
+
+  protected select(idea: GiftIdea, event: Event): void {
+    const box = event.target as HTMLInputElement;
+    void this.session.select(idea, box.checked).then(done => {
+      if (!done) box.checked = idea.selected;
+    });
   }
 
   protected vote(idea: GiftIdea, value: 1 | -1): void {

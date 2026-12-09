@@ -1,6 +1,7 @@
 import { apiWish } from '../wishes/wish.testing';
+import { giftIdea } from './gift-search.testing';
 import {
-  daysUntil, daysUntilText, eurosToCents, isRunning, occasionLabel, occasionOptions, otherSearchesText, participantInitials,
+  budgetCombinations, daysUntil, daysUntilText, dutchDay, isLocked, eurosToCents, isRunning, occasionLabel, occasionOptions, otherSearchesText, participantInitials,
   participantName, phaseLabel, recipientFirstName, recipientName
 } from './gift-search';
 
@@ -73,5 +74,59 @@ describe('gift-search helpers', () => {
     expect(otherSearchesText(apiWish({ viewer: { giftSearchCount: 0 } }))).toBeNull();
     expect(otherSearchesText(apiWish({ viewer: { giftSearchCount: 1 } }))).toBe('ook op de shortlist van 1 andere zoektocht');
     expect(otherSearchesText(apiWish({ viewer: { giftSearchCount: 3 } }))).toBe('ook op de shortlist van 3 andere zoektochten');
+  });
+});
+
+// Choosing, buying and handing over (sc-3652).
+describe('gift-search helpers for the gift', () => {
+  const euros = (amount: number) => ({ amount: amount * 100, currency: 'EUR' as const });
+  const shoes = giftIdea({ id: 'shoes', title: 'Wandelschoenen', price: euros(140), upvotes: 2 });
+  const book = giftIdea({ id: 'book', title: 'Kookboek', price: euros(35), upvotes: 1 });
+  const dinner = giftIdea({ id: 'dinner', kind: 'own', wishId: null, title: 'Etentje', price: euros(90), upvotes: 1, downvotes: 1 });
+  const speaker = giftIdea({ id: 'speaker', title: 'Speaker', price: euros(120), downvotes: 2 });
+  const ids = (combination: { ideas: { id: string }[] }) => combination.ideas.map(idea => idea.id).sort().join('+');
+
+  it('isLocked: a bought part of the gift', () => {
+    expect(isLocked(giftIdea({ selected: true, purchase: { buyer: shoes.addedBy, bought: true, boughtAt: null as string | null } }))).toBe(true);
+    expect(isLocked(giftIdea({ selected: true, purchase: { buyer: shoes.addedBy, bought: false, boughtAt: null as string | null } }))).toBe(false);
+    expect(isLocked(giftIdea({ selected: false, purchase: { buyer: shoes.addedBy, bought: true, boughtAt: null as string | null } }))).toBe(false);
+  });
+
+  it('budgetCombinations: closest to the budget, up to 5 % over it, three at most', () => {
+    const found = budgetCombinations([shoes, book, dinner, speaker], 20000);
+    expect(found.map(ids)).toEqual(['dinner+speaker', 'book+shoes', 'book+speaker']);
+    expect(found.map(combination => combination.total)).toEqual([21000, 17500, 15500]);
+    expect(budgetCombinations([shoes, book, dinner, speaker], 20000, 10).every(combination => combination.total <= 21000)).toBe(true);
+  });
+
+  it('budgetCombinations: with the same total the best voted first', () => {
+    const a = giftIdea({ id: 'a', price: euros(50), upvotes: 0 });
+    const b = giftIdea({ id: 'b', price: euros(50), upvotes: 3 });
+    expect(budgetCombinations([a, b], 5000, 2).map(ids)).toEqual(['b', 'a']);
+  });
+
+  it('budgetCombinations: with the same total and votes the fewest ideas first; a bought part without a price counts 0', () => {
+    const a = giftIdea({ id: 'a', price: euros(50) });
+    const b = giftIdea({ id: 'b', price: euros(20) });
+    const c = giftIdea({ id: 'c', price: euros(30) });
+    const free = giftIdea({ id: 'free', price: null, selected: true, purchase: { buyer: a.addedBy, bought: true, boughtAt: null as string | null } });
+    expect(budgetCombinations([free, a, b, c], 5000, 2).map(ids)).toEqual(['a+free', 'b+c+free']);
+  });
+
+  it('budgetCombinations: a bought part is in every combination; no price, not available or no budget takes no part', () => {
+    const bought = { ...book, selected: true, purchase: { buyer: shoes.addedBy, bought: true, boughtAt: null as string | null } };
+    const gone = giftIdea({ id: 'gone', price: euros(10), availability: 'removed' });
+    const free = giftIdea({ id: 'free', price: null });
+    const found = budgetCombinations([bought, shoes, gone, free], 20000, 10);
+    expect(found.map(ids)).toEqual(['book+shoes']);
+    expect(budgetCombinations([shoes], null)).toEqual([]);
+    expect(budgetCombinations([shoes], 0)).toEqual([]);
+  });
+
+  it('dutchDay: Dutch names of the day and month', () => {
+    expect(dutchDay('2027-02-14', 'day-month')).toBe('14 februari');
+    expect(dutchDay('2027-02-14', 'weekday')).toBe('zondag 14 februari');
+    expect(dutchDay('2027-02-14', 'month-short')).toBe('feb');
+    expect(dutchDay('2027-02-14', 'day')).toBe('14');
   });
 });

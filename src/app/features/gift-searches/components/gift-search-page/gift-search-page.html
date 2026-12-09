@@ -52,7 +52,11 @@
         </section>
       }
       <div class="shortlist-column">
-        <gimmi-shortlist (openWishes)="openWishes()" />
+        @if (search.phase === 'choosing') {
+          <gimmi-shortlist (openWishes)="openWishes()" />
+        } @else {
+          <gimmi-gift-purchases />
+        }
       </div>
     </div>
   </div>

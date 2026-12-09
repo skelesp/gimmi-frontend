@@ -1,0 +1,45 @@
+<section class="gift-bar" aria-labelledby="gift-bar-label">
+  <div class="summary">
+    <h3 class="section-label" id="gift-bar-label">Het cadeau</h3>
+    <span class="text-muted small">· {{ ideasText(gift().length) }}</span>
+    <span class="ms-auto amount">
+      <strong>{{ money(total()) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+      @if (budget(); as budget) {
+        <span class="text-muted"> / {{ money(budget) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }} budget</span>
+      }
+    </span>
+  </div>
+
+  <div class="bar" role="img" [attr.aria-label]="'Het cadeau: ' + ideasText(gift().length)">
+    @for (piece of pieces(); track piece.idea.id) {
+      <button type="button" class="piece" [style.width.%]="piece.width" [title]="piece.idea.title"
+        [attr.aria-label]="piece.idea.title" (click)="shown.set(piece.idea)"></button>
+    }
+    @if (budgetMark() !== null) {
+      <span class="mark" [style.left.%]="budgetMark()" aria-hidden="true"></span>
+    }
+  </div>
+
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="small text-muted flex-grow-1" aria-live="polite">
+      @if (shown(); as idea) {
+        {{ idea.title }}@if (idea.price) { · {{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}}
+      } @else if (gift().length === 0) {
+        Vink aan wat het cadeau wordt.
+      } @else if (left() !== null) {
+        @if (left()! >= 0) {
+          Nog {{ money(left()!) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }} tot het budget
+        } @else {
+          <span class="over">{{ money(left()!) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }} boven het budget</span>
+        }
+      }
+    </span>
+    @if (budget()) {
+      <button type="button" class="btn btn-outline-danger btn-sm" (click)="help()">Selectiehulp</button>
+    }
+  </div>
+
+  <button type="button" class="btn btn-danger choose" [disabled]="!canChoose() || session.busy()" (click)="choose()">
+    Kies dit cadeau
+  </button>
+</section>

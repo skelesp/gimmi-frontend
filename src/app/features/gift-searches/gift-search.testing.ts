@@ -91,6 +91,8 @@ export function fakeSession(search: GiftSearch | null = giftSearch()) {
     id: signal<string | null>(search?.id ?? null),
     can: computed(() => searchFake.value()?.viewer.can ?? null),
     shortlistTotal: computed(() => state.ideas().reduce((sum, idea) => sum + (idea.price?.amount ?? 0), 0)),
+    gift: computed(() => state.ideas().filter(idea => idea.selected)),
+    giftTotal: computed(() => state.ideas().filter(idea => idea.selected).reduce((sum, idea) => sum + (idea.price?.amount ?? 0), 0)),
     recipientFirstName: computed(() => {
       const current = searchFake.value();
       return current ? recipientFirstName(current.recipient) : '';
@@ -104,7 +106,14 @@ export function fakeSession(search: GiftSearch | null = giftSearch()) {
     addOwnIdea: vi.fn().mockName('GiftSearchSession.addOwnIdea').mockResolvedValue(true),
     vote: vi.fn().mockName('GiftSearchSession.vote').mockResolvedValue(undefined),
     invite: vi.fn().mockName('GiftSearchSession.invite').mockResolvedValue(true),
-    reloadAll: vi.fn().mockName('GiftSearchSession.reloadAll')
+    reloadAll: vi.fn().mockName('GiftSearchSession.reloadAll'),
+    select: vi.fn().mockName('GiftSearchSession.select').mockResolvedValue(true),
+    selectOnly: vi.fn().mockName('GiftSearchSession.selectOnly').mockResolvedValue(true),
+    choose: vi.fn().mockName('GiftSearchSession.choose').mockResolvedValue(true),
+    reopenChoice: vi.fn().mockName('GiftSearchSession.reopenChoice').mockResolvedValue(true),
+    purchase: vi.fn().mockName('GiftSearchSession.purchase').mockResolvedValue(true),
+    cancelPurchase: vi.fn().mockName('GiftSearchSession.cancelPurchase').mockResolvedValue(true),
+    handOver: vi.fn().mockName('GiftSearchSession.handOver').mockResolvedValue(true)
   };
   return session as typeof session & Partial<GiftSearchSession>;
 }
