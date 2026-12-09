@@ -89,6 +89,32 @@
   from { opacity: 0; transform: translateY(-6px); }
 }
 
+.tile.selected {
+  background: var(--bs-danger-bg-subtle);
+}
+
+.tick {
+  width: 36px;
+  min-height: 44px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tick .form-check-input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.tick .form-check-input:checked {
+  background-color: var(--bs-danger);
+  border-color: var(--bs-danger);
+}
+
 .tile.unavailable {
   opacity: .65;
 }

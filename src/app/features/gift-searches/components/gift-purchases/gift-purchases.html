@@ -1,0 +1,88 @@
+@if (search(); as search) {
+  <section class="purchases" aria-labelledby="purchases-label">
+    @switch (search.phase) {
+      @case ('buying') {
+        <p class="intro">Het cadeau is gekozen. Spreek af wie wat koopt.</p>
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="section-label" id="purchases-label">Kopen · {{ boughtCount() }} van {{ gift().length }}</h2>
+          <strong>{{ money(total()) | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+      }
+      @case ('handing-over') {
+        <p class="intro">Alles is gekocht. Nu nog afgeven op {{ day(search.handoverDate, 'day-month') }}.</p>
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="section-label" id="purchases-label">Klaar om af te geven</h2>
+          <strong>{{ money(total()) | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+      }
+      @default {
+        <p class="intro">Het cadeau is afgegeven. De wensen staan op ontvangen.</p>
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="section-label" id="purchases-label">Het cadeau</h2>
+          <strong>{{ money(total()) | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong>
+        </div>
+      }
+    }
+
+    <ul class="parts list-unstyled">
+      @for (idea of gift(); track idea.id) {
+        <li class="part" [class.bought]="idea.purchase?.bought">
+          <gimmi-thumb [image]="idea.image" [own]="idea.kind === 'own'" />
+          <div class="part-text">
+            <span class="part-title">{{ idea.title }}</span>
+            <span class="small">
+              @if (idea.price) { <strong>{{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}</strong> }
+              @if (idea.purchase; as purchase) {
+                @if (purchase.bought) {
+                  <span class="status"><fa-icon [icon]="icons.check"></fa-icon> Gekocht door {{ buyer(purchase) }}</span>
+                } @else {
+                  <span class="status taken">{{ takenOnText(purchase) }}</span>
+                }
+              }
+            </span>
+          </div>
+          @if (search.phase === 'buying' || search.phase === 'handing-over') {
+            <div class="part-actions">
+              @if (!idea.purchase) {
+                <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="session.busy()" (click)="takeOn(idea)">Ik koop het</button>
+              } @else if (!idea.purchase.bought) {
+                <button type="button" class="btn btn-danger btn-sm" [disabled]="session.busy()" (click)="bought(idea)">Gekocht</button>
+                <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Annuleren</button>
+              } @else {
+                <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Aankoop annuleren</button>
+              }
+            </div>
+          }
+        </li>
+      }
+    </ul>
+
+    @if (search.phase === 'buying') {
+      <p class="small text-muted mb-0">Is alles gekocht, dan gaat de zoektocht vanzelf naar <strong>Afgeven</strong>.</p>
+    }
+
+    @if (search.phase === 'handing-over') {
+      <div class="handover-date">
+        <span class="calendar" aria-hidden="true">
+          <span class="month">{{ day(search.handoverDate, 'month-short') }}</span>
+          <span class="day">{{ day(search.handoverDate, 'day') }}</span>
+        </span>
+        <span>Afgifte op {{ day(search.handoverDate, 'weekday') }}, {{ countdown(search.handoverDate) }}.</span>
+      </div>
+      <button type="button" class="btn btn-danger handover" [disabled]="!search.viewer.can.handOver || session.busy()" (click)="handOver()">
+        Het cadeau is afgegeven
+      </button>
+      <p class="small text-muted mb-0">Gimmi zet de wensen dan op ontvangen.</p>
+    }
+
+    @if (search.viewer.can.reopenChoice) {
+      <div class="reopen">
+        <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="session.busy()" (click)="reopen()">Keuze wijzigen</button>
+        <p class="small text-muted mb-0">
+          Terug naar Kiezen. Wat al gekocht is, blijft in het cadeau (<fa-icon [icon]="icons.lock"></fa-icon> vast).
+          Annuleer eerst de aankoop als het eruit moet.
+        </p>
+      </div>
+    }
+  </section>
+}

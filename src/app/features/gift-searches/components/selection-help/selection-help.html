@@ -1,0 +1,32 @@
+<div class="modal-header">
+  <h2 class="modal-title h5">Selectiehulp</h2>
+  <button type="button" class="btn-close" aria-label="Sluiten" (click)="modal.dismiss()"></button>
+</div>
+<div class="modal-body">
+  @if (budget(); as budget) {
+    <p>Combinaties van de shortlist die het budget van {{ money(budget) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }} het dichtst benaderen.</p>
+    @if (combinations().length === 0) {
+      <p class="text-muted">Geen combinatie past in het budget. Ideeën zonder prijs tellen niet mee.</p>
+    } @else {
+      <ul class="list-unstyled combinations">
+        @for (combination of combinations(); track $index) {
+          <li>
+            <button type="button" class="combination" [class.ticked]="isTicked(combination)" [disabled]="session.busy()"
+              (click)="pick(combination)">
+              <span class="titles">{{ titles(combination) }}</span>
+              <span class="small text-muted">
+                @if (isTicked(combination)) {
+                  nu aangevinkt
+                } @else if (combination.total > budget) {
+                  {{ money(combination.total - budget) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }} boven het budget
+                }
+              </span>
+              <strong class="total">{{ money(combination.total) | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+            </button>
+          </li>
+        }
+      </ul>
+      <p class="small text-muted mb-0">Tik op een combinatie om ze aan te vinken. Bij gelijke bedragen gaan de best gestemde voor.</p>
+    }
+  }
+</div>

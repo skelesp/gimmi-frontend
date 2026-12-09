@@ -56,7 +56,13 @@ describe('GiftSearchSession', () => {
       withdrawVote: vi.fn().mockName('withdrawVote').mockReturnValue(EMPTY),
       hideWish: vi.fn().mockName('hideWish').mockReturnValue(of(undefined)),
       unhideWish: vi.fn().mockName('unhideWish').mockReturnValue(of(undefined)),
-      invite: vi.fn().mockName('invite')
+      invite: vi.fn().mockName('invite'),
+      select: vi.fn().mockName('select'),
+      choose: vi.fn().mockName('choose'),
+      reopenChoice: vi.fn().mockName('reopenChoice').mockReturnValue(of(undefined)),
+      purchase: vi.fn().mockName('purchase'),
+      cancelPurchase: vi.fn().mockName('cancelPurchase').mockReturnValue(of(undefined)),
+      handOver: vi.fn().mockName('handOver')
     };
     notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
@@ -268,6 +274,101 @@ describe('GiftSearchSession', () => {
     expect(session.ideas()).toEqual([giftIdea()]);
     expect(ideas.reload).not.toHaveBeenCalled();
     expect(problems.show).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the gift (sc-3652)', () => {
+    const shoes = giftIdea({ id: 'gi1', price: { amount: 14000, currency: 'EUR' } });
+    const book = giftIdea({ id: 'gi2', title: 'Kookboek', price: { amount: 3500, currency: 'EUR' }, selected: true });
+    const bought = { buyer: shoes.addedBy, bought: true, boughtAt: '2026-12-09T10:00:00Z' };
+
+    beforeEach(() => ideas.value.set({ items: [shoes, book], nextCursor: null }));
+
+    it('gift and giftTotal: the ticked ideas and their sum; without a price 0', () => {
+      expect(session.gift().map(idea => idea.id)).toEqual(['gi2']);
+      expect(session.giftTotal()).toBe(3500);
+      ideas.value.set({ items: [book, giftIdea({ id: 'gi4', price: null, selected: true })], nextCursor: null });
+      expect(session.giftTotal()).toBe(3500);
+    });
+
+    it('select: ticks the idea with the answer and reads the search again', async () => {
+      data.select.mockReturnValue(of({ ...shoes, selected: true }));
+      expect(await session.select(shoes, true)).toBe(true);
+      expect(data.select).toHaveBeenCalledWith('gs1', 'gi1', true);
+      expect(session.giftTotal()).toBe(17500);
+      expect(search.reload).toHaveBeenCalled();
+    });
+
+    it('select fails: nothing changes', async () => {
+      data.select.mockReturnValue(throwError(() => problem('wish-not-available', 409)));
+      expect(await session.select(shoes, true)).toBe(false);
+      expect(session.gift().map(idea => idea.id)).toEqual(['gi2']);
+    });
+
+    it('selectOnly: ticks and unticks to match, leaves a bought part ticked', async () => {
+      const locked = giftIdea({ id: 'gi3', selected: true, purchase: bought });
+      ideas.value.set({ items: [shoes, book, locked], nextCursor: null });
+      data.select.mockImplementation((_id: string, ideaId: string, selected: boolean) =>
+        of({ ...session.ideas().find(idea => idea.id === ideaId)!, selected }));
+      expect(await session.selectOnly(['gi1'])).toBe(true);
+      expect(data.select.mock.calls).toEqual([['gs1', 'gi1', true], ['gs1', 'gi2', false]]);
+      expect(session.gift().map(idea => idea.id).sort()).toEqual(['gi1', 'gi3']);
+    });
+
+    it('selectOnly stops at the first failure', async () => {
+      data.select.mockReturnValue(throwError(() => problem('validation-failed', 422)));
+      expect(await session.selectOnly(['gi1'])).toBe(false);
+      expect(data.select).toHaveBeenCalledTimes(1);
+    });
+
+    it('choose: the search from the answer, the shortlist read again', async () => {
+      data.choose.mockReturnValue(of(giftSearch({ phase: 'buying' })));
+      expect(await session.choose()).toBe(true);
+      expect(session.search()?.phase).toBe('buying');
+      expect(ideas.reload).toHaveBeenCalled();
+    });
+
+    it('choose fails with wish-not-available: told, and everything read again', async () => {
+      data.choose.mockReturnValue(throwError(() => problem('wish-not-available', 409)));
+      expect(await session.choose()).toBe(false);
+      expect(problems.show).toHaveBeenCalled();
+      expect(search.reload).toHaveBeenCalled();
+    });
+
+    it('reopenChoice: everything read again', async () => {
+      expect(await session.reopenChoice()).toBe(true);
+      expect(data.reopenChoice).toHaveBeenCalledWith('gs1');
+      expect(search.reload).toHaveBeenCalled();
+      expect(ideas.reload).toHaveBeenCalled();
+      data.reopenChoice.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
+      expect(await session.reopenChoice()).toBe(false);
+    });
+
+    it('purchase: the idea from the answer, the search read again (the phase may change)', async () => {
+      data.purchase.mockReturnValue(of({ ...book, purchase: bought }));
+      expect(await session.purchase(book, true)).toBe(true);
+      expect(data.purchase).toHaveBeenCalledWith('gs1', 'gi2', true);
+      expect(session.gift()[0].purchase).toEqual(bought);
+      expect(search.reload).toHaveBeenCalled();
+      data.purchase.mockReturnValue(throwError(() => problem('conflict', 409)));
+      expect(await session.purchase(book, false)).toBe(false);
+    });
+
+    it('cancelPurchase: the part has no purchase any more', async () => {
+      ideas.value.set({ items: [{ ...book, purchase: bought }, { ...shoes, selected: true, purchase: bought }], nextCursor: null });
+      expect(await session.cancelPurchase(book)).toBe(true);
+      expect(session.gift().map(idea => idea.purchase)).toEqual([null, bought]);
+      expect(search.reload).toHaveBeenCalled();
+      data.cancelPurchase.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
+      expect(await session.cancelPurchase(book)).toBe(false);
+    });
+
+    it('handOver: the search from the answer', async () => {
+      data.handOver.mockReturnValue(of(giftSearch({ phase: 'handed-over' })));
+      expect(await session.handOver()).toBe(true);
+      expect(session.search()?.phase).toBe('handed-over');
+      data.handOver.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
+      expect(await session.handOver()).toBe(false);
+    });
   });
 
   it('a write without an id is a programming error', async () => {

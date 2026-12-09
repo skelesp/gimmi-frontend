@@ -99,6 +99,35 @@ export class GiftSearchesData {
     return this.api.delete('/gift-searches/{giftSearchId}/hidden-wishes/{wishId}', { path: { giftSearchId, wishId } });
   }
 
+  /** Ticks an idea ("Zet in het cadeau") or unticks it; only while choosing. */
+  select(giftSearchId: string, ideaId: string, selected: boolean): Observable<GiftIdea> {
+    return this.api.patch('/gift-searches/{giftSearchId}/ideas/{ideaId}', { path: { giftSearchId, ideaId }, body: { selected } });
+  }
+
+  /** "Kies dit cadeau": the ticked ideas are the gift; its wishes are reserved in the name of the search. */
+  choose(giftSearchId: string): Observable<GiftSearch> {
+    return this.api.put('/gift-searches/{giftSearchId}/choice', { path: { giftSearchId } });
+  }
+
+  /** "Keuze wijzigen": back to choosing; bought parts stay in the gift. */
+  reopenChoice(giftSearchId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/choice', { path: { giftSearchId } });
+  }
+
+  /** "Ik koop het" (`bought: false`) or bought (`bought: true`), by the viewer. */
+  purchase(giftSearchId: string, ideaId: string, bought: boolean): Observable<GiftIdea> {
+    return this.api.put('/gift-searches/{giftSearchId}/ideas/{ideaId}/purchase', { path: { giftSearchId, ideaId }, body: { bought } });
+  }
+
+  cancelPurchase(giftSearchId: string, ideaId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/ideas/{ideaId}/purchase', { path: { giftSearchId, ideaId } });
+  }
+
+  /** "Het cadeau is afgegeven": the wishes of the gift become received. */
+  handOver(giftSearchId: string): Observable<GiftSearch> {
+    return this.api.put('/gift-searches/{giftSearchId}/handover', { path: { giftSearchId } });
+  }
+
   /** Adds someone who searches along: a person on Gimmi, or an address (an invitation by mail). */
   invite(giftSearchId: string, who: { personId: string } | { email: string }): Observable<Schema<'GiftSearchParticipant'>> {
     return this.api.post('/gift-searches/{giftSearchId}/participants', { path: { giftSearchId }, body: who });

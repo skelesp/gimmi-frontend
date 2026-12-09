@@ -3,8 +3,9 @@ import { addWish, clearGiftSearches, clearWishes, smokeAccounts } from './helper
 import { Account, login, newUserPage } from './helpers/flows';
 
 // Gift searches (epic 1401): starting one from someone else's list (sc-3639), the recipient sees nothing of it, and the
-// shortlist (sc-3644). No participants and no recipient without an account, so no mail goes out. Voting needs two
-// participants and is covered by the unit tests. The fixed smoke accounts (sc-3283); afterAll removes the search and
+// shortlist (sc-3644), choosing and buying (sc-3652). No participants and no recipient without an account, so no mail
+// goes out. Voting needs two participants and is covered by the unit tests; so is "Het cadeau is afgegeven", because a
+// search that is handed over can no longer be deleted. The fixed smoke accounts (sc-3283); afterAll removes the search and
 // the wishes again (also `npm run e2e:cleanup`).
 
 const owner: Account = { ...smokeAccounts.owner };
@@ -154,6 +155,53 @@ test.describe('gift searches', () => {
     await panel.getByRole('button', { name: 'Klaar' }).click();
     await expect(panel).toBeHidden();
     await expect(page.locator('gimmi-shortlist .tile')).toHaveCount(2);
+    await context.close();
+  });
+
+  test('the giver chooses the gift and buys it, part by part', async ({ browser }) => {
+    const { context, page } = await newUserPage(browser);
+    await login(page, giver);
+    await page.goto(searchUrl);
+
+    // Kiezen: tick both ideas; the bar shows the total against the budget of € 50.
+    const shortlist = page.locator('gimmi-shortlist');
+    const boxes = shortlist.getByRole('checkbox');
+    await expect(boxes).toHaveCount(2);
+    await expect(shortlist.getByRole('button', { name: 'Kies dit cadeau' })).toBeDisabled();
+    await boxes.nth(0).check();
+    await expect(shortlist.locator('.tile.selected')).toHaveCount(1);
+    await boxes.nth(1).check();
+    await expect(shortlist.locator('.tile.selected')).toHaveCount(2);
+    await expect(shortlist.locator('gimmi-gift-bar')).toContainText('2 ideeën');
+    await expect(shortlist.locator('gimmi-gift-bar')).toContainText('boven het budget');
+
+    // Confirm: the wish is reserved in the name of the search.
+    await shortlist.getByRole('button', { name: 'Kies dit cadeau' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('De wens wordt gereserveerd voor deze zoektocht.');
+    await dialog.getByRole('button', { name: 'Kies en reserveer' }).click();
+    await expect(dialog).toBeHidden();
+
+    // Kopen: take on one part, buy both; then the search goes to Afgeven by itself.
+    const purchases = page.locator('gimmi-gift-purchases');
+    await expect(page.locator('.step.now')).toHaveText('Kopen');
+    await expect(purchases).toContainText('Kopen · 0 van 2');
+    await purchases.getByRole('button', { name: 'Ik koop het' }).first().click();
+    await expect(purchases).toContainText('Jij koopt het');
+    await purchases.getByRole('button', { name: 'Gekocht', exact: true }).click();
+    await expect(purchases).toContainText('Kopen · 1 van 2');
+    await purchases.getByRole('button', { name: 'Ik koop het' }).click();
+    await purchases.getByRole('button', { name: 'Gekocht', exact: true }).click();
+    await expect(page.locator('.step.now')).toHaveText('Afgeven');
+    await expect(purchases).toContainText('Alles is gekocht.');
+    await expect(purchases.getByRole('button', { name: 'Het cadeau is afgegeven' })).toBeEnabled();
+
+    // Cancelling a purchase goes back to Kopen; "Keuze wijzigen" back to Kiezen with the bought part locked.
+    await purchases.getByRole('button', { name: 'Aankoop annuleren' }).first().click();
+    await expect(page.locator('.step.now')).toHaveText('Kopen');
+    await purchases.getByRole('button', { name: 'Keuze wijzigen' }).click();
+    await expect(page.locator('.step.now')).toHaveText('Kiezen');
+    await expect(shortlist.getByRole('checkbox', { disabled: true })).toHaveCount(1);
     await context.close();
   });
 });

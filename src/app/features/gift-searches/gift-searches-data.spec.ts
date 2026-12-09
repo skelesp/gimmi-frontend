@@ -150,4 +150,41 @@ describe('GiftSearchesData', () => {
     expect(request.request.body).toEqual({ email: 'tom@example.com' });
     request.flush({ id: 'pa2', person: null, email: 'tom@example.com', status: 'invited', role: 'member', joinedAt: null });
   });
+
+  it('select: PATCH the idea with `selected` (merge-patch)', () => {
+    data.select('gs1', 'gi1', true).subscribe();
+    const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('Content-Type')).toBe('application/merge-patch+json');
+    expect(request.request.body).toEqual({ selected: true });
+    request.flush(giftIdea({ selected: true }));
+  });
+
+  it('choose and reopenChoice: PUT and DELETE /choice', () => {
+    let chosen: unknown;
+    data.choose('gs1').subscribe(search => chosen = search);
+    const put = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/choice');
+    expect(put.request.method).toBe('PUT');
+    put.flush(giftSearch({ phase: 'buying' }));
+    expect(chosen).toEqual(giftSearch({ phase: 'buying' }));
+    data.reopenChoice('gs1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/choice').request.method).toBe('DELETE');
+  });
+
+  it('purchase and cancelPurchase: PUT /purchase with `bought`, and DELETE', () => {
+    data.purchase('gs1', 'gi1', false).subscribe();
+    const put = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/purchase');
+    expect(put.request.method).toBe('PUT');
+    expect(put.request.body).toEqual({ bought: false });
+    put.flush(giftIdea());
+    data.cancelPurchase('gs1', 'gi1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/purchase').request.method).toBe('DELETE');
+  });
+
+  it('handOver: PUT /handover', () => {
+    data.handOver('gs1').subscribe();
+    const put = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/handover');
+    expect(put.request.method).toBe('PUT');
+    put.flush(giftSearch({ phase: 'handed-over' }));
+  });
 });

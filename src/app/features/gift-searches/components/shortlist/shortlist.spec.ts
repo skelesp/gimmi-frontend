@@ -175,4 +175,54 @@ describe('Shortlist', () => {
     section.dispatchEvent(dragEvent('drop', { [wishDragType]: 'unknown' }));
     expect(session.addWishWithUndo).not.toHaveBeenCalled();
   });
+
+  describe('ticking (sc-3652)', () => {
+    const bought = { buyer: { id: 'els', firstName: 'Els', lastName: 'Maes' }, bought: true, boughtAt: '2026-12-09T10:00:00Z' };
+    function box(title: string): HTMLInputElement {
+      return el().querySelector<HTMLInputElement>(`input[aria-label="${title} in het cadeau"]`);
+    }
+
+    it('a tick per idea puts it in the gift; a ticked idea is pink; the budget bar is below the list', async () => {
+      session.ideas.set([giftIdea(), giftIdea({ id: 'gi2', title: 'Boek', selected: true })]);
+      await show();
+      expect(box('Boek').checked).toBe(true);
+      expect(el().querySelector('.tile.selected').textContent).toContain('Boek');
+      expect(el().querySelector('gimmi-gift-bar')).toBeTruthy();
+      box('Wandelschoenen').click();
+      await fixture.whenStable();
+      expect(session.select).toHaveBeenCalledWith(session.ideas()[0], true);
+    });
+
+    it('a tick that fails goes back', async () => {
+      session.ideas.set([giftIdea()]);
+      session.select.mockResolvedValue(false);
+      await show();
+      box('Wandelschoenen').click();
+      await fixture.whenStable();
+      expect(box('Wandelschoenen').checked).toBe(false);
+    });
+
+    it('a bought part is locked; an idea that is no longer available cannot be ticked, but can be unticked', async () => {
+      session.ideas.set([
+        giftIdea({ selected: true, purchase: bought }),
+        giftIdea({ id: 'gi2', title: 'Weg', availability: 'removed' }),
+        giftIdea({ id: 'gi3', title: 'Weg maar aangevinkt', availability: 'removed', selected: true })
+      ]);
+      await show();
+      expect(box('Wandelschoenen').disabled).toBe(true);
+      expect(el().querySelector('.tick').getAttribute('title')).toBe('Gekocht: annuleer eerst de aankoop');
+      expect(el().querySelector('.tile').textContent).toContain('Gekocht');
+      expect(box('Weg').disabled).toBe(true);
+      expect(box('Weg maar aangevinkt').disabled).toBe(false);
+    });
+
+    it('without the right to add (not choosing): no ticks and no budget bar', async () => {
+      session.searchFake.value.set(withRights({ addIdea: false }));
+      session.ideas.set([giftIdea()]);
+      await show();
+      expect(el().querySelector('.tick')).toBeNull();
+      expect(el().querySelector('gimmi-gift-bar')).toBeNull();
+    });
+  });
 });
+

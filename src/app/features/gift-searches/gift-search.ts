@@ -125,3 +125,60 @@ export function otherSearchesText(wish: Pick<Wish, 'viewer'>): string | null {
 
 /** The MIME type of a wish dragged from the wish list onto the shortlist (desktop). */
 export const wishDragType = 'application/x-gimmi-wish';
+
+/** A bought part: it stays in the gift until its purchase is cancelled (decision 14 of epic 1401). */
+export function isLocked(idea: Pick<GiftIdea, 'selected' | 'purchase'>): boolean {
+  return idea.selected && !!idea.purchase?.bought;
+}
+
+/** A suggestion of the Selectiehulp: ideas whose prices together come close to the budget. */
+export interface Combination {
+  ideas: GiftIdea[];
+  /** In cents. */
+  total: number;
+}
+
+/** At most this many ideas are combined (2^16 combinations); the best voted go first. */
+const maxCombined = 16;
+
+/**
+ * The Selectiehulp: the combinations of the shortlist that come closest to the budget, up to 5 % over it; with the same
+ * total the best voted first. Only available ideas with a price take part, and a bought part is in every combination.
+ * At most `limit` suggestions; none without a budget.
+ */
+export function budgetCombinations(ideas: GiftIdea[], budgetCents: number | null, limit = 3): Combination[] {
+  if (!budgetCents || budgetCents <= 0) return [];
+  const score = (idea: GiftIdea) => idea.upvotes - idea.downvotes;
+  const locked = ideas.filter(isLocked);
+  const candidates = ideas
+    .filter(idea => !isLocked(idea) && idea.availability === 'available' && idea.price !== null)
+    .sort((a, b) => score(b) - score(a))
+    .slice(0, maxCombined);
+  const base = locked.reduce((sum, idea) => sum + (idea.price?.amount ?? 0), 0);
+  const ceiling = budgetCents * 1.05;
+
+  const found: (Combination & { score: number })[] = [];
+  for (let mask = 1; mask < 1 << candidates.length; mask++) {
+    const chosen = candidates.filter((_, index) => mask & (1 << index));
+    const total = base + chosen.reduce((sum, idea) => sum + idea.price!.amount, 0);
+    if (total > ceiling) continue;
+    found.push({ ideas: [...locked, ...chosen], total, score: chosen.reduce((sum, idea) => sum + score(idea), 0) });
+  }
+  return found
+    .sort((a, b) => Math.abs(budgetCents - a.total) - Math.abs(budgetCents - b.total) || b.score - a.score || a.ideas.length - b.ideas.length)
+    .slice(0, limit)
+    .map(({ ideas: combined, total }) => ({ ideas: combined, total }));
+}
+
+/** A `yyyy-mm-dd` day in Dutch: "14 februari", with `weekday` "zondag 14 februari", or a part ("feb", "14"). */
+export function dutchDay(date: string, style: 'day-month' | 'weekday' | 'month-short' | 'day'): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const value = new Date(Date.UTC(year, month - 1, day));
+  const options: Record<typeof style, Intl.DateTimeFormatOptions> = {
+    'day-month': { day: 'numeric', month: 'long' },
+    weekday: { weekday: 'long', day: 'numeric', month: 'long' },
+    'month-short': { month: 'short' },
+    day: { day: 'numeric' }
+  };
+  return new Intl.DateTimeFormat('nl-BE', { ...options[style], timeZone: 'UTC' }).format(value).replace('.', '');
+}

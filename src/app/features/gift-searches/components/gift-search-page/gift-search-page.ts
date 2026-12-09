@@ -14,6 +14,7 @@ import { PageTitle } from '../../../../core/page-title';
 import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
 import { daysUntilText, occasionLabel, participantInitials, participantName, recipientName } from '../../gift-search';
 import { GiftSearchSession } from '../../gift-search-session';
+import { GiftPurchases } from '../gift-purchases/gift-purchases';
 import { InviteForm } from '../invite-form/invite-form';
 import { PhaseSteps } from '../phase-steps/phase-steps';
 import { Shortlist } from '../shortlist/shortlist';
@@ -23,7 +24,7 @@ import { WishPanel } from '../wish-panel/wish-panel';
 /**
  * The page of one gift search (`/gifts/:giftSearchId`, sc-3644): who it is for, when and the budget, who searches along,
  * the phase, the shortlist and the wish list of the recipient. On a phone the wish list opens over the page; on desktop
- * it stands next to the shortlist.
+ * it stands next to the shortlist. From buying on, the gift and who buys what take the place of the shortlist (sc-3652).
  */
 @Component({
   selector: 'gimmi-gift-search-page',
@@ -31,7 +32,7 @@ import { WishPanel } from '../wish-panel/wish-panel';
   styleUrl: './gift-search-page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [GiftSearchSession],
-  imports: [NgbAlert, CurrencyPipe, DatePipe, EurosPipe, FaIconComponent, PhaseSteps, Shortlist, WishList]
+  imports: [NgbAlert, CurrencyPipe, DatePipe, EurosPipe, FaIconComponent, GiftPurchases, PhaseSteps, Shortlist, WishList]
 })
 export class GiftSearchPage {
   protected readonly session = inject(GiftSearchSession);

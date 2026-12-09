@@ -36,7 +36,14 @@
   } @else {
     <ul class="tiles list-unstyled">
       @for (idea of ideas(); track idea.id) {
-        <li class="tile" [class.unavailable]="idea.availability !== 'available'">
+        <li class="tile" [class.unavailable]="idea.availability !== 'available'" [class.selected]="idea.selected">
+          @if (canAdd()) {
+            <label class="tick" [title]="lockedTitle(idea)">
+              <input type="checkbox" class="form-check-input" [checked]="idea.selected"
+                [disabled]="session.busy() || locked(idea) || (!idea.selected && idea.availability !== 'available')"
+                [attr.aria-label]="idea.title + ' in het cadeau'" (change)="select(idea, $event)" />
+            </label>
+          }
           <button type="button" class="tile-open" [attr.aria-label]="idea.title + ' bekijken'" (click)="open(idea)">
             <gimmi-thumb [image]="idea.image" [own]="idea.kind === 'own'" />
             <span class="tile-text">
@@ -45,6 +52,7 @@
                 @if (idea.price) { {{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }} }
                 @if (idea.kind === 'own') { <span class="badge text-bg-warning own-badge">Eigen idee</span> }
                 @if (idea.availability !== 'available') { <span class="badge text-bg-secondary">Niet meer beschikbaar</span> }
+                @if (locked(idea)) { <span class="badge text-bg-light border">Gekocht</span> }
               </span>
             </span>
           </button>
@@ -67,5 +75,8 @@
         </li>
       }
     </ul>
+    @if (canAdd()) {
+      <gimmi-gift-bar />
+    }
   }
 </section>

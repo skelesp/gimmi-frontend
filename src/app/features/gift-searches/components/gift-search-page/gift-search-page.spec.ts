@@ -7,6 +7,8 @@ import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
 
 import { ApiProblem } from 'src/app/core/api/api-problem';
+import { AuthStore } from 'src/app/core/auth/auth-store';
+import { fakeAuthStore, testUser } from 'src/app/core/auth/auth-store.testing';
 import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
 import { GiftSearchSession } from '../../gift-search-session';
 import { daysUntilText } from '../../gift-search';
@@ -49,6 +51,7 @@ describe('GiftSearchPage', () => {
         { provide: NgbModal, useValue: modals },
         { provide: NgbOffcanvas, useValue: offcanvas },
         { provide: Location, useValue: location },
+        { provide: AuthStore, useValue: fakeAuthStore(testUser({ id: 'sofie', firstName: 'Sofie' })) },
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ giftSearchId: 'gs7' })) } }
       ]
     }).overrideComponent(GiftSearchPage, { set: { providers: [{ provide: GiftSearchSession, useValue: session }] } }).compileComponents();
@@ -146,5 +149,15 @@ describe('GiftSearchPage', () => {
     expect(consoleError).toHaveBeenCalled();
     expect(problems.show).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+
+  it('from buying on: the gift and who buys what instead of the shortlist (sc-3652)', async () => {
+    await show();
+    expect(el().querySelector('gimmi-shortlist')).toBeTruthy();
+    expect(el().querySelector('gimmi-gift-purchases')).toBeNull();
+    session.searchFake.value.set(giftSearch({ phase: 'buying' }));
+    await fixture.whenStable();
+    expect(el().querySelector('gimmi-shortlist')).toBeNull();
+    expect(el().querySelector('gimmi-gift-purchases')).toBeTruthy();
   });
 });

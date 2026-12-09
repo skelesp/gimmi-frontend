@@ -1,0 +1,28 @@
+<div class="modal-header">
+  <h2 class="modal-title h5">Dit wordt het cadeau</h2>
+  <button type="button" class="btn-close" aria-label="Sluiten" (click)="modal.dismiss()"></button>
+</div>
+<div class="modal-body">
+  <ul class="list-group mb-3">
+    @for (idea of gift(); track idea.id) {
+      <li class="list-group-item d-flex justify-content-between gap-2">
+        <span>{{ idea.title }}@if (idea.kind === 'own') { <span class="badge text-bg-warning ms-1">Eigen idee</span> }</span>
+        <span class="text-nowrap">@if (idea.price) { {{ idea.price | euros | currency: 'EUR' : 'symbol' : '1.2-2' }} }</span>
+      </li>
+    }
+    <li class="list-group-item d-flex justify-content-between gap-2 fw-bold">
+      <span>Totaal</span>
+      <span class="text-nowrap">
+        {{ money(total()) | euros | currency: 'EUR' : 'symbol' : '1.2-2' }}
+        @if (budget(); as budget) { <span class="text-muted fw-normal">/ {{ budget | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</span> }
+      </span>
+    </li>
+  </ul>
+  <p class="mb-0">{{ reservationText() }}</p>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">Nog niet</button>
+  <button type="button" class="btn btn-danger" [disabled]="session.busy()" (click)="confirm()">
+    {{ wishCount() > 0 ? 'Kies en reserveer' : 'Kies dit cadeau' }}
+  </button>
+</div>

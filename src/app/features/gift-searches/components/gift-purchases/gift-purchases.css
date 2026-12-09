@@ -1,0 +1,119 @@
+.purchases {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro {
+  margin: 0;
+  font-weight: 600;
+}
+
+.section-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: var(--bs-body-bg);
+  padding: 6px 8px;
+  flex-wrap: wrap;
+}
+
+.part.bought {
+  background: var(--bs-danger-bg-subtle);
+}
+
+.part-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.part-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.status {
+  margin-left: 6px;
+  color: var(--bs-danger-text-emphasis);
+}
+
+.status.taken {
+  color: var(--bs-secondary-color);
+}
+
+.part-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.part-actions .btn {
+  min-height: 44px;
+}
+
+.handover-date {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.calendar {
+  width: 52px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  text-align: center;
+  flex: none;
+}
+
+.calendar .month {
+  display: block;
+  background: var(--bs-danger);
+  color: #fff;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.calendar .day {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.handover {
+  min-height: 44px;
+}
+
+.reopen {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bs-border-color);
+}
+
+.reopen .btn {
+  min-height: 44px;
+}
