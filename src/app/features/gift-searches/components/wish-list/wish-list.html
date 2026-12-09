@@ -4,6 +4,8 @@
       (click)="tab.set('to-review')">Nog te bekijken · {{ session.toReview().length }}</button>
     <button type="button" role="tab" class="tab" [class.active]="tab() === 'hidden'" [attr.aria-selected]="tab() === 'hidden'"
       (click)="tab.set('hidden')">Niet nu · {{ session.hidden().length }}</button>
+    <button type="button" role="tab" class="tab" [class.active]="tab() === 'reserved'" [attr.aria-selected]="tab() === 'reserved'"
+      (click)="tab.set('reserved')">Gereserveerd · {{ session.reserved().length }}</button>
   </div>
 
   @if (tab() === 'to-review') {
@@ -31,18 +33,11 @@
           }
         </li>
       }
-      @for (wish of session.reserved(); track wish.id) {
-        <li class="wish-card reserved">
-          <gimmi-thumb [image]="wish.image" [size]="120" />
-          <span class="card-title">{{ wish.title }}</span>
-          <span class="badge text-bg-secondary">Gereserveerd</span>
-        </li>
-      }
     </ul>
     @if (session.toReview().length === 0 && !session.wishesLoading()) {
       <p class="text-muted">Je bekeek alle wensen van {{ session.recipientFirstName() }}.</p>
     }
-  } @else {
+  } @else if (tab() === 'hidden') {
     <ul class="cards list-unstyled">
       @for (wish of session.hidden(); track wish.id) {
         <li class="wish-card">
@@ -54,6 +49,18 @@
     </ul>
     @if (session.hidden().length === 0) {
       <p class="text-muted">Je zette niets opzij.</p>
+    }
+  } @else {
+    <ul class="cards list-unstyled">
+      @for (wish of session.reserved(); track wish.id) {
+        <li class="wish-card reserved">
+          <gimmi-thumb [image]="wish.image" [size]="120" />
+          <span class="card-title">{{ wish.title }}</span>
+        </li>
+      }
+    </ul>
+    @if (session.reserved().length === 0) {
+      <p class="text-muted">Niemand reserveerde al een wens van {{ session.recipientFirstName() }}.</p>
     }
   }
 } @else {
@@ -80,13 +87,6 @@
         }
       </li>
     }
-    @for (wish of session.reserved(); track wish.id) {
-      <li class="row-wish reserved">
-        <gimmi-thumb [image]="wish.image" [size]="48" />
-        <span class="row-text"><span class="row-title">{{ wish.title }}</span></span>
-        <span class="badge text-bg-secondary">Gereserveerd</span>
-      </li>
-    }
   </ul>
   @if (session.toReview().length === 0 && !session.wishesLoading()) {
     <p class="text-muted">Je bekeek alle wensen van {{ session.recipientFirstName() }}.</p>
@@ -102,6 +102,18 @@
           <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="unhide(wish)">
             <fa-icon [icon]="icons.back"></fa-icon> Terugzetten
           </button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (session.reserved().length > 0) {
+    <h3 class="section-label">Gereserveerd · {{ session.reserved().length }}</h3>
+    <ul class="rows list-unstyled">
+      @for (wish of session.reserved(); track wish.id) {
+        <li class="row-wish reserved">
+          <gimmi-thumb [image]="wish.image" [size]="48" />
+          <span class="row-text"><span class="row-title">{{ wish.title }}</span></span>
         </li>
       }
     </ul>

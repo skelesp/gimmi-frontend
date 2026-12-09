@@ -42,13 +42,15 @@ describe('WishList', () => {
   describe('rows (phone)', () => {
     beforeEach(() => show(false));
 
-    it('to review with price and other searches, then reserved, then "Niet nu"', () => {
+    it('to review with price and other searches, then "Niet nu", then reserved in a section of its own', () => {
       const rows = Array.from(el().querySelectorAll('.row-wish')).map(row => row.textContent.replace(/\s+/g, ' ').trim());
+      expect(rows).toHaveLength(4);
       expect(rows[0]).toContain('Wandelschoenen €20.00 · ook op de shortlist van 2 andere zoektochten');
       expect(rows[1]).toContain('Regenjas');
-      expect(rows[2]).toMatch(/Boek\s*Gereserveerd/);
-      expect(rows[3]).toContain('Lamp Terugzetten');
-      expect(el().querySelector('h3').textContent).toContain('Niet nu · 1');
+      expect(rows[2]).toContain('Lamp Terugzetten');
+      expect(rows[3]).toBe('Boek');
+      const sections = Array.from(el().querySelectorAll('h3')).map(h => h.textContent.trim());
+      expect(sections).toEqual(['Niet nu · 1', 'Gereserveerd · 1']);
       expect(button('Boek op de shortlist')).toBeUndefined();
     });
 
@@ -70,9 +72,10 @@ describe('WishList', () => {
       expect(left).toHaveBeenCalled();
     });
 
-    it('all reviewed and nothing aside: says so, no "Niet nu"', async () => {
+    it('all reviewed, nothing aside and nothing reserved: says so, no sections', async () => {
       session.toReview.set([]);
       session.hidden.set([]);
+      session.reserved.set([]);
       await fixture.whenStable();
       expect(el().textContent).toContain('Je bekeek alle wensen van Jan.');
       expect(el().querySelector('h3')).toBeNull();
@@ -90,14 +93,28 @@ describe('WishList', () => {
   describe('grid with tabs (desktop)', () => {
     beforeEach(() => show(true));
 
-    it('the tab "Nog te bekijken" with the counts, reserved at the end', () => {
+    it('the tab "Nog te bekijken" with the counts, without the reserved wishes', () => {
       const tabs = Array.from(el().querySelectorAll('[role="tab"]')).map(tab => tab.textContent.trim());
-      expect(tabs).toEqual(['Nog te bekijken · 2', 'Niet nu · 1']);
+      expect(tabs).toEqual(['Nog te bekijken · 2', 'Niet nu · 1', 'Gereserveerd · 1']);
       expect(el().querySelector('[role="tab"]').getAttribute('aria-selected')).toBe('true');
       const cards = Array.from(el().querySelectorAll('.wish-card')).map(c => c.textContent.replace(/\s+/g, ' ').trim());
-      expect(cards).toHaveLength(3);
+      expect(cards).toHaveLength(2);
       expect(cards[0]).toContain('ook op de shortlist van 2 andere zoektochten');
-      expect(cards[2]).toMatch(/Boek\s*Gereserveerd/);
+      expect(cards.join(' ')).not.toContain('Boek');
+    });
+
+    it('the tab "Gereserveerd" without actions; empty, it says so', async () => {
+      button('Gereserveerd · 1')!.click();
+      await fixture.whenStable();
+      const cards = Array.from(el().querySelectorAll('.wish-card'));
+      expect(cards).toHaveLength(1);
+      expect(cards[0].textContent).toContain('Boek');
+      expect(cards[0].querySelector('button')).toBeNull();
+      expect(cards[0].getAttribute('draggable')).toBeNull();
+
+      session.reserved.set([]);
+      await fixture.whenStable();
+      expect(el().textContent).toContain('Niemand reserveerde al een wens van Jan.');
     });
 
     it('"+ Shortlist" and ✕ on a card', () => {
