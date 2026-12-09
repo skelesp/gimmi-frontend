@@ -10,30 +10,16 @@
 
 @if (profile(); as person) {
   <div>
-    <div class="row mb-2">
-      <div class="col-auto">
-        <h1>{{person.firstName}} {{person.lastName}}</h1>
-      </div>
-      <div class="col col-sm-4 float-start">
-        <gimmi-share [personToShare]="receiver()"></gimmi-share>
-        @if (currentUser(); as user) {
-          <a  class="badge rounded-pill text-bg-secondary float-end"
-            [hidden]='personIsUser()'
-            [routerLink]='["/people", user.id]'
-            >
-            Ga naar mijn lijst
-          </a>
+    <header class="person-header">
+      <h1 class="person-name">{{person.firstName}} {{person.lastName}}</h1>
+      <div class="person-actions">
+        <gimmi-share [personToShare]="receiver()" label="Delen"></gimmi-share>
+        @if (!personIsUser()) {
+          <gimmi-gift-search-entry [receiver]="receiver()" />
         }
       </div>
-    </div>
-    @if (!personIsUser()) {
-      <div class="row mb-3">
-        <div class="col col-md-8 col-lg-6">
-          <gimmi-gift-search-entry [receiver]="receiver()" />
-        </div>
-      </div>
-    }
-    <div class="row">
+    </header>
+    <div class="row mb-2">
       <div class="col">
         <gimmi-extra-info
           [personId]="person.id"
