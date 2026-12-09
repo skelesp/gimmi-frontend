@@ -1,28 +1,21 @@
 @if (items().length) {
-  <div>
-    <div class="h6">
+  <section class="preferences" [attr.aria-labelledby]="headingId()">
+    <h2 class="preferences-title" [id]="headingId()">
       @switch (itemType()) {
-        @case ('likes') {
-          <span>Waarmee kan je {{firstName()}} een plezier doen?</span>
-        }
-        @case ('dislikes') {
-          <span>Wat krijgt {{firstName()}} liever niet?</span>
-        }
+        @case ('likes') { Waarmee kan je {{firstName()}} een plezier doen? }
+        @case ('dislikes') { Wat krijgt {{firstName()}} liever niet? }
       }
-    </div>
-    <div class="font-sm">
-      <ul>
-        @for (item of items(); track item) {
-          <li>
-            @if (!item.url) {
-              <span>{{item.text}}</span>
-            }
-            @if (item.url) {
-              <a [href]="item.url" target="_blank">{{item.text}}</a>
-            }
-          </li>
-        }
-      </ul>
-    </div>
-  </div>
+    </h2>
+    <ul class="chips" [class.chips-dislikes]="itemType() === 'dislikes'">
+      @for (item of items(); track item) {
+        <li class="chip">
+          @if (item.url) {
+            <a [href]="item.url" target="_blank" rel="noopener">{{item.text}}</a>
+          } @else {
+            <span>{{item.text}}</span>
+          }
+        </li>
+      }
+    </ul>
+  </section>
 }

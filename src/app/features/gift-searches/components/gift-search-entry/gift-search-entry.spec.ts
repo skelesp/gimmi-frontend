@@ -42,13 +42,14 @@ describe('GiftSearchEntry', () => {
     expect(el().textContent.trim()).toBe('');
   });
 
-  it('no running search: "Zoek samen een cadeau voor Jan" to /gifts/new?for=jan', async () => {
+  it('no running search: "Samen een cadeau zoeken" to /gifts/new?for=jan, with a hint that Jan does not see it', async () => {
     page.value.set({ items: [giftSearchSummary({ phase: 'handed-over' })], nextCursor: null });
     await show({ id: 'jan', firstName: 'Jan' });
     const [start] = links();
-    expect(start.textContent).toContain('Zoek samen een cadeau voor Jan');
+    expect(start.textContent).toContain('Samen een cadeau zoeken');
+    expect(start.getAttribute('aria-describedby')).toBe('gift-search-hint');
     expect(start.getAttribute('href')).toBe('/gifts/new?for=jan');
-    expect(el().textContent).toContain('Jan ziet er niets van.');
+    expect(el().querySelector('#gift-search-hint').textContent).toContain('Jan ziet je zoektocht niet');
   });
 
   it('a running search: "Naar je zoektocht" with the phase, and a link to start another one', async () => {

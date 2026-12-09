@@ -74,26 +74,23 @@ describe('PersonDashboard', () => {
         expect(kind('gimmi-wish-list')).toBeNull();
     });
 
-    it('shows the name, share button and the wish list of the person', async () => {
+    it('shows the name, a labelled share button and the wish list of the person', async () => {
         await show(ria(), ilse);
         expect(el().querySelector('h1').textContent.trim()).toBe('Ria Receiver');
         expect(kind('gimmi-share').nativeElement.personToShare).toMatchObject({ id: 'ria', firstName: 'Ria', lastName: 'Receiver' });
+        expect(kind('gimmi-share').nativeElement.getAttribute('label')).toBe('Delen');
         expect(kind('gimmi-wish-list').nativeElement.receiver).toMatchObject({ id: 'ria', firstName: 'Ria', lastName: 'Receiver' });
     });
 
-    it('list of someone else: link "Ga naar mijn lijst"; extra info read-only', async () => {
+    it('list of someone else: extra info read-only, no link to the own list (that is in the user menu)', async () => {
         await show(ria(), ilse);
-        const link: HTMLAnchorElement = el().querySelector('a.badge');
-        expect(link.textContent.trim()).toBe('Ga naar mijn lijst');
-        expect(link.hidden).toBe(false);
-        expect(link.getAttribute('href')).toBe('/people/ilse');
+        expect(el().textContent).not.toContain('Ga naar mijn lijst');
         expect(fixture.componentInstance.personIsUser()).toBe(false);
         expect(kind('gimmi-extra-info').nativeElement.canEdit).toBe(false);
     });
 
-    it('own list (viewer.isSelf): link hidden and extra info editable (viewer.can.update)', async () => {
+    it('own list (viewer.isSelf): extra info editable (viewer.can.update)', async () => {
         await show(ria(true), testUser({ id: 'ria', firstName: 'Ria', lastName: 'Receiver', fullName: 'Ria Receiver', email: 'ria@gimmi.be' }));
-        expect((el().querySelector('a.badge') as HTMLElement).hidden).toBe(true);
         expect(fixture.componentInstance.personIsUser()).toBe(true);
         expect(kind('gimmi-extra-info').nativeElement.canEdit).toBe(true);
     });

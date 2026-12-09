@@ -21,6 +21,8 @@ export class Share {
   readonly personToShare = input<PersonToShare>(undefined);
   readonly shareIcon = input<IconDefinition>(faShareAlt);
   readonly iconSize = input<SizeProp>("lg");
+  /** With a label the share action is a labelled button (the header of a list); without, a bare icon. */
+  readonly label = input<string>();
 
   activate() {
     const sharePopup = this.modalService.open(SharePopup);

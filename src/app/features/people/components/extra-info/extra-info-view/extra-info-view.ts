@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { PersonPreference } from '../../../service/people';
 import { itemTypes } from '../extra-info';
 
@@ -13,4 +13,5 @@ export class ExtraInfoView {
   readonly firstName = input<string>(undefined);
   readonly items = input<PersonPreference[]>([]);
   readonly itemType = input<itemTypes>(undefined);
+  protected readonly headingId = computed(() => `preferences-${this.itemType()}`);
 }

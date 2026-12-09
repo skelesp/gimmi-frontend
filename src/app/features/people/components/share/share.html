@@ -1,3 +1,10 @@
-<button type="button" class="icon-button" aria-label="Deel deze lijst" (click)="activate()">
-  <fa-icon [icon]="shareIcon()" [size]="iconSize()"></fa-icon>
-</button>
+@if (label(); as label) {
+  <button type="button" class="btn btn-outline-secondary share-button" (click)="activate()">
+    <fa-icon [icon]="shareIcon()"></fa-icon>
+    {{ label }}
+  </button>
+} @else {
+  <button type="button" class="icon-button" aria-label="Deel deze lijst" (click)="activate()">
+    <fa-icon [icon]="shareIcon()" [size]="iconSize()"></fa-icon>
+  </button>
+}

@@ -41,7 +41,7 @@ test.describe('gift searches', () => {
     await login(page, giver);
 
     await page.goto(`/people/${owner.id}`);
-    await page.getByRole('link', { name: `Zoek samen een cadeau voor ${owner.firstName}` }).click();
+    await page.getByRole('link', { name: 'Samen een cadeau zoeken' }).click();
     await expect(page).toHaveURL(`/gifts/new?for=${owner.id}`);
     await expect(page.locator('.recipient-card')).toContainText(`${owner.firstName} ${owner.lastName}`);
 
@@ -78,7 +78,7 @@ test.describe('gift searches', () => {
     const { context, page } = await newUserPage(browser);
     await login(page, owner);
     await expect(page.locator('h1')).toHaveText(`${owner.firstName} ${owner.lastName}`);
-    await expect(page.getByText(/zoektocht|Zoek samen/)).toHaveCount(0);
+    await expect(page.getByText(/zoektocht|cadeau zoeken/i)).toHaveCount(0);
 
     await page.goto(searchUrl);
     await expect(page.getByText('We vonden deze zoektocht niet.')).toBeVisible();
