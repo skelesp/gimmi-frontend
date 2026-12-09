@@ -1,0 +1,75 @@
+<div class="planner">
+  <header>
+    <h1 class="h3 mb-1">Cadeau planner</h1>
+    <p class="text-muted mb-0">Alles wat je nog moet kiezen, kopen of afgeven.</p>
+  </header>
+
+  <a class="btn btn-danger new" routerLink="/gifts/new">
+    <fa-icon [icon]="icons.add"></fa-icon>
+    Nieuwe zoektocht
+  </a>
+
+  @if (loading()) {
+    <div class="spinner-border text-danger align-self-center" role="status"><span class="visually-hidden">Laden...</span></div>
+  } @else if (failed()) {
+    <ngb-alert type="warning" [dismissible]="false">We konden je zoektochten niet ophalen. Probeer het later opnieuw.</ngb-alert>
+  } @else {
+    <section aria-labelledby="running-label">
+      <div class="section-head">
+        <h2 class="section-label" id="running-label">Lopend · {{ running().length }}</h2>
+        @if (total(); as total) {
+          <span class="text-muted">Samen: <strong class="text-body">{{ total | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong></span>
+        }
+      </div>
+      @if (running().length) {
+        <ul class="list-unstyled tiles">
+          @for (search of running(); track search.id) {
+            <li><ng-container *ngTemplateOutlet="tile; context: { $implicit: search }" /></li>
+          }
+        </ul>
+      } @else {
+        <p class="text-muted empty">Je hebt geen lopende zoektochten. Start er een, of zoek samen een cadeau vanaf de wensenlijst van iemand anders.</p>
+      }
+    </section>
+
+    @if (finished().length) {
+      <section aria-labelledby="finished-label">
+        <h2 class="visually-hidden" id="finished-label">Afgerond</h2>
+        <button type="button" class="btn btn-link fold" [attr.aria-expanded]="showFinished()" aria-controls="finished-list"
+          (click)="showFinished.set(!showFinished())">
+          <fa-icon [icon]="showFinished() ? icons.unfolded : icons.folded"></fa-icon>
+          Afgerond ({{ finished().length }})
+        </button>
+        @if (showFinished()) {
+          <ul class="list-unstyled tiles" id="finished-list">
+            @for (search of finished(); track search.id) {
+              <li><ng-container *ngTemplateOutlet="tile; context: { $implicit: search }" /></li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  }
+</div>
+
+<ng-template #tile let-search>
+  <a class="card tile" [routerLink]="['/gifts', search.id]">
+    <span class="datebox" aria-hidden="true">
+      <span class="month">{{ dutchDay(search.handoverDate, 'month-short') }}</span>
+      <span class="day">{{ dutchDay(search.handoverDate, 'day') }}</span>
+    </span>
+    <span class="tile-text">
+      <span class="tile-top">
+        <strong class="tile-title">{{ title(search) }}</strong>
+        <span class="badge rounded-pill" [class]="phaseClass(search.phase)">{{ phaseLabel(search.phase) }}</span>
+      </span>
+      <span class="text-muted small">
+        <span class="visually-hidden">Afgeven op {{ dutchDay(search.handoverDate, 'day-month') }}, </span>{{ daysUntilText(search.handoverDate) }}
+        @if (search.totalPrice) {
+          · <strong class="text-body">{{ search.totalPrice | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+        }
+      </span>
+    </span>
+    <fa-icon class="chevron" [icon]="icons.open"></fa-icon>
+  </a>
+</ng-template>

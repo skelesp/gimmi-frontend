@@ -61,6 +61,16 @@ test.describe('gift searches', () => {
     const toSearch = page.getByRole('link', { name: /Naar je zoektocht/ });
     await expect(toSearch).toContainText('Kiezen');
     await expect(toSearch).toHaveAttribute('href', searchUrl);
+
+    // The Cadeau planner (sc-3592), from the user menu: the search as a tile, without gift names.
+    await page.getByRole('button', { name: giver.firstName }).click();
+    await page.getByRole('link', { name: 'Cadeau planner' }).click();
+    await expect(page).toHaveURL('/gifts');
+    await expect(page.getByText('Lopend · 1')).toBeVisible();
+    const tile = page.locator(`a.tile[href="${searchUrl}"]`);
+    await expect(tile).toContainText(`Verjaardag · ${owner.firstName} ${owner.lastName}`);
+    await expect(tile).toContainText('Kiezen');
+    await expect(tile).toContainText(/nog \d+ dagen/);
     await context.close();
   });
 

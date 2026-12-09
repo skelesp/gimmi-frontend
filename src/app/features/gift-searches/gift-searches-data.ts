@@ -3,7 +3,7 @@ import { Service, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api/api-client';
 import type { Schema } from '../../core/api/api-types';
-import { GiftIdea, GiftSearch, GiftSearchDraft, OwnIdeaDraft, WishFilter } from './gift-search';
+import { GiftIdea, GiftSearch, GiftSearchDraft, GiftSearchPhase, OwnIdeaDraft, WishFilter } from './gift-search';
 
 /**
  * Gift searches of API v2 (epic 1401). Only participants see a search: the recipient gets 404 on every path,
@@ -42,6 +42,14 @@ export class GiftSearchesData {
       const id = personId();
       return id ? { query: { receiverId: id } } : undefined;
     });
+  }
+
+  /**
+   * The viewer's searches in these phases, for the Cadeau planner (sc-3592), soonest handover first. One page of 100
+   * is plenty for one person; a reservation is a search with one participant (sc-3658).
+   */
+  inPhases(phases: readonly GiftSearchPhase[]): HttpResourceRef<Schema<'GiftSearchPage'> | undefined> {
+    return this.api.resource('/gift-searches', () => ({ query: { phase: [...phases], limit: 100 } }));
   }
 
   /** The shortlist, sorted by the server (votes, then order of adding). */
