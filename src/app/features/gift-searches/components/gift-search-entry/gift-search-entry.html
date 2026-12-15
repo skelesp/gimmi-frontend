@@ -1,22 +1,31 @@
 @if (receiver(); as receiver) {
-  <div class="entry">
-    @if (running(); as search) {
-      <a class="btn btn-outline-danger" [routerLink]="['/gifts', search.id]">
-        <fa-icon [icon]="giftIcon"></fa-icon>
-        Naar je zoektocht
-        <span class="badge rounded-pill text-bg-danger">{{ phaseLabel(search.phase) }}</span>
-      </a>
-      <a class="hint" [routerLink]="['/gifts/new']" [queryParams]="{ for: receiver.id }">Nog een zoektocht starten</a>
-    } @else {
-      <a class="btn btn-outline-danger" [class.disabled]="loading()" [routerLink]="['/gifts/new']"
-        [queryParams]="{ for: receiver.id }" aria-describedby="gift-search-hint">
-        <fa-icon [icon]="giftIcon"></fa-icon>
+  <section class="card searches" aria-labelledby="gift-searches-title">
+    <div class="searches-head">
+      <h2 class="searches-title" id="gift-searches-title">
+        <fa-icon [icon]="icons.gift" class="text-danger"></fa-icon>
         Samen een cadeau zoeken
-      </a>
-      <span class="hint text-body-secondary" id="gift-search-hint">
-        <fa-icon [icon]="lockIcon"></fa-icon>
-        {{ receiver.firstName }} ziet je zoektocht niet
+      </h2>
+      <span class="privacy">
+        <fa-icon [icon]="icons.lock"></fa-icon>
+        {{ receiver.firstName }} ziet dit niet
       </span>
+    </div>
+
+    @if (loading()) {
+      <div class="spinner-border spinner-border-sm text-secondary" role="status"><span class="visually-hidden">Laden...</span></div>
+    } @else if (running().length) {
+      <ul class="list-unstyled tiles" aria-label="Je lopende zoektochten voor {{ receiver.firstName }}">
+        @for (search of running(); track search.id) {
+          <li><gimmi-gift-search-tile [search]="search" [showRecipient]="false" /></li>
+        }
+      </ul>
+    } @else {
+      <p class="intro">Verzamel ideeën, stem en kies samen met familie of vrienden.</p>
     }
-  </div>
+
+    <a class="btn btn-sm btn-outline-danger new" [routerLink]="['/gifts/new']" [queryParams]="{ for: receiver.id }">
+      <fa-icon [icon]="icons.add"></fa-icon>
+      Nieuwe zoektocht
+    </a>
+  </section>
 }

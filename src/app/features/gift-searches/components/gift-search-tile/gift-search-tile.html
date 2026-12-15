@@ -1,0 +1,19 @@
+<a class="card tile" [routerLink]="['/gifts', search().id]">
+  <span class="datebox" aria-hidden="true">
+    <span class="month">{{ dutchDay(search().handoverDate, 'month-short') }}</span>
+    <span class="day">{{ dutchDay(search().handoverDate, 'day') }}</span>
+  </span>
+  <span class="tile-text">
+    <span class="tile-top">
+      <strong class="tile-title">{{ title() }}</strong>
+      <span class="badge rounded-pill" [class]="phaseClass()">{{ phaseLabel(search().phase) }}</span>
+    </span>
+    <span class="text-muted small">
+      <span class="visually-hidden">Afgeven op {{ dutchDay(search().handoverDate, 'day-month') }}, </span>{{ daysUntilText(search().handoverDate) }}
+      @if (search().totalPrice; as total) {
+        · <strong class="text-body">{{ total | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
+      }
+    </span>
+  </span>
+  <fa-icon class="chevron" [icon]="openIcon"></fa-icon>
+</a>

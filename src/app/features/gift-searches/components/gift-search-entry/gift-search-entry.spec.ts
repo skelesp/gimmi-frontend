@@ -42,27 +42,42 @@ describe('GiftSearchEntry', () => {
     expect(el().textContent.trim()).toBe('');
   });
 
-  it('no running search: "Samen een cadeau zoeken" to /gifts/new?for=jan, with a hint that Jan does not see it', async () => {
+  it('no running search: a short explanation, the privacy note and "Nieuwe zoektocht" to /gifts/new?for=jan', async () => {
     page.value.set({ items: [giftSearchSummary({ phase: 'handed-over' })], nextCursor: null });
     await show({ id: 'jan', firstName: 'Jan' });
+    expect(el().querySelector('h2').textContent).toContain('Samen een cadeau zoeken');
+    expect(el().textContent).toContain('Jan ziet dit niet');
+    expect(el().textContent).toContain('Verzamel ideeën, stem en kies samen met familie of vrienden.');
+    expect(el().querySelectorAll('gimmi-gift-search-tile')).toHaveLength(0);
     const [start] = links();
-    expect(start.textContent).toContain('Samen een cadeau zoeken');
-    expect(start.getAttribute('aria-describedby')).toBe('gift-search-hint');
+    expect(start.textContent.trim()).toBe('Nieuwe zoektocht');
     expect(start.getAttribute('href')).toBe('/gifts/new?for=jan');
-    expect(el().querySelector('#gift-search-hint').textContent).toContain('Jan ziet je zoektocht niet');
   });
 
-  it('a running search: "Naar je zoektocht" with the phase, and a link to start another one', async () => {
+  it('running searches: a tile per search without the name of the recipient, the finished ones left out', async () => {
     page.value.set({
-      items: [giftSearchSummary({ id: 'gs7', phase: 'buying' }), giftSearchSummary({ id: 'gs8' })],
+      items: [
+        giftSearchSummary({ id: 'gs7', phase: 'buying' }),
+        giftSearchSummary({ id: 'gs6', phase: 'handed-over' }),
+        giftSearchSummary({ id: 'gs8' })
+      ],
       nextCursor: null
     });
     await show({ id: 'jan', firstName: 'Jan' });
-    const [toSearch, another] = links();
-    expect(toSearch.textContent).toContain('Naar je zoektocht');
-    expect(toSearch.textContent).toContain('Kopen');
-    expect(toSearch.getAttribute('href')).toBe('/gifts/gs7');
-    expect(another.textContent.trim()).toBe('Nog een zoektocht starten');
-    expect(another.getAttribute('href')).toBe('/gifts/new?for=jan');
+    const tiles: HTMLAnchorElement[] = Array.from(el().querySelectorAll('gimmi-gift-search-tile a'));
+    expect(tiles.map(tile => tile.getAttribute('href'))).toEqual(['/gifts/gs7', '/gifts/gs8']);
+    expect(tiles[0].textContent).toContain('Kopen');
+    expect(tiles[0].querySelector('.tile-title').textContent.trim()).toBe('Verjaardag');
+    expect(el().textContent).not.toContain('Verzamel ideeën');
+    const start = links().at(-1);
+    expect(start.textContent.trim()).toBe('Nieuwe zoektocht');
+    expect(start.getAttribute('href')).toBe('/gifts/new?for=jan');
+  });
+
+  it('while loading: a spinner, and the button is there already', async () => {
+    page.loading.set(true);
+    await show({ id: 'jan', firstName: 'Jan' });
+    expect(el().querySelector('.spinner-border')).not.toBeNull();
+    expect(links().at(-1).textContent.trim()).toBe('Nieuwe zoektocht');
   });
 });

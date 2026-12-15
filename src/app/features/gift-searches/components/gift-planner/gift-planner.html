@@ -24,7 +24,7 @@
       @if (running().length) {
         <ul class="list-unstyled tiles">
           @for (search of running(); track search.id) {
-            <li><ng-container *ngTemplateOutlet="tile; context: { $implicit: search }" /></li>
+            <li><gimmi-gift-search-tile [search]="search" /></li>
           }
         </ul>
       } @else {
@@ -43,7 +43,7 @@
         @if (showFinished()) {
           <ul class="list-unstyled tiles" id="finished-list">
             @for (search of finished(); track search.id) {
-              <li><ng-container *ngTemplateOutlet="tile; context: { $implicit: search }" /></li>
+              <li><gimmi-gift-search-tile [search]="search" /></li>
             }
           </ul>
         }
@@ -51,25 +51,3 @@
     }
   }
 </div>
-
-<ng-template #tile let-search>
-  <a class="card tile" [routerLink]="['/gifts', search.id]">
-    <span class="datebox" aria-hidden="true">
-      <span class="month">{{ dutchDay(search.handoverDate, 'month-short') }}</span>
-      <span class="day">{{ dutchDay(search.handoverDate, 'day') }}</span>
-    </span>
-    <span class="tile-text">
-      <span class="tile-top">
-        <strong class="tile-title">{{ title(search) }}</strong>
-        <span class="badge rounded-pill" [class]="phaseClass(search.phase)">{{ phaseLabel(search.phase) }}</span>
-      </span>
-      <span class="text-muted small">
-        <span class="visually-hidden">Afgeven op {{ dutchDay(search.handoverDate, 'day-month') }}, </span>{{ daysUntilText(search.handoverDate) }}
-        @if (search.totalPrice) {
-          · <strong class="text-body">{{ search.totalPrice | euros | currency: 'EUR' : 'symbol' : '1.0-2' }}</strong>
-        }
-      </span>
-    </span>
-    <fa-icon class="chevron" [icon]="icons.open"></fa-icon>
-  </a>
-</ng-template>

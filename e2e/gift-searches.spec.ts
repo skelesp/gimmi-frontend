@@ -41,7 +41,9 @@ test.describe('gift searches', () => {
     await login(page, giver);
 
     await page.goto(`/people/${owner.id}`);
-    await page.getByRole('link', { name: 'Samen een cadeau zoeken' }).click();
+    const widget = page.getByRole('region', { name: 'Samen een cadeau zoeken' });
+    await expect(widget).toContainText(`${owner.firstName} ziet dit niet`);
+    await widget.getByRole('link', { name: 'Nieuwe zoektocht' }).click();
     await expect(page).toHaveURL(`/gifts/new?for=${owner.id}`);
     await expect(page.locator('.recipient-card')).toContainText(`${owner.firstName} ${owner.lastName}`);
 
@@ -56,11 +58,11 @@ test.describe('gift searches', () => {
     await expect(page.locator('.avatar')).toContainText(`${giver.firstName} ${giver.lastName} (jij)`);
     await expect(page.getByText('Zoektocht aangemaakt. Begin je shortlist.')).toBeVisible();
 
-    // Back on the list: the way to the running search.
+    // Back on the list: the running search as a tile in the widget.
     await page.goto(`/people/${owner.id}`);
-    const toSearch = page.getByRole('link', { name: /Naar je zoektocht/ });
+    const toSearch = page.getByRole('region', { name: 'Samen een cadeau zoeken' }).locator(`a.tile[href="${searchUrl}"]`);
+    await expect(toSearch).toContainText('Verjaardag');
     await expect(toSearch).toContainText('Kiezen');
-    await expect(toSearch).toHaveAttribute('href', searchUrl);
 
     // The Cadeau planner (sc-3592), from the user menu: the search as a tile, without gift names.
     await page.getByRole('button', { name: giver.firstName }).click();
