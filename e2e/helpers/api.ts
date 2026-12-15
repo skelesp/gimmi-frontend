@@ -93,7 +93,9 @@ export async function removeAccount(email: string, password = smokePassword): Pr
 
 /**
  * Removes the gift searches the account takes part in (sc-3639): the owner deletes a search, a participant leaves it.
- * Returns the count.
+ * A search that is handed over stays: the API no longer allows deleting or leaving it (409 `gift-search-phase`). Since
+ * sc-3658 every reservation is a search, so core-flows (reserve, then feedback) leaves one behind on every run.
+ * Returns the count of searches removed or left.
  */
 export async function clearGiftSearches(account: SmokeAccount): Promise<number> {
   return withToken(account, clearGiftSearchesWith);
@@ -104,8 +106,8 @@ async function clearGiftSearchesWith(token: string): Promise<number> {
   let cursor: string | null = null;
   do {
     const query: string = new URLSearchParams({ limit: '100', ...(cursor ? { cursor } : {}) }).toString();
-    const page: { items: { id: string }[]; nextCursor: string | null } = await call('GET', `gift-searches?${query}`, token);
-    ids.push(...page.items.map(search => search.id));
+    const page: { items: { id: string; phase: string }[]; nextCursor: string | null } = await call('GET', `gift-searches?${query}`, token);
+    ids.push(...page.items.filter(search => search.phase !== 'handed-over').map(search => search.id));
     cursor = page.nextCursor;
   } while (cursor);
   for (const id of ids) {
