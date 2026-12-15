@@ -41,7 +41,7 @@ test.describe('gift searches', () => {
     await login(page, giver);
 
     await page.goto(`/people/${owner.id}`);
-    const widget = page.getByRole('region', { name: 'Samen een cadeau zoeken' });
+    const widget = page.getByRole('region', { name: `Cadeauzoektocht voor ${owner.firstName}` });
     await expect(widget).toContainText(`${owner.firstName} ziet dit niet`);
     await widget.getByRole('link', { name: 'Nieuwe zoektocht' }).click();
     await expect(page).toHaveURL(`/gifts/new?for=${owner.id}`);
@@ -60,7 +60,7 @@ test.describe('gift searches', () => {
 
     // Back on the list: the running search as a tile in the widget.
     await page.goto(`/people/${owner.id}`);
-    const toSearch = page.getByRole('region', { name: 'Samen een cadeau zoeken' }).locator(`a.tile[href="${searchUrl}"]`);
+    const toSearch = page.getByRole('region', { name: `Cadeauzoektocht voor ${owner.firstName}` }).locator(`a.tile[href="${searchUrl}"]`);
     await expect(toSearch).toContainText('Verjaardag');
     await expect(toSearch).toContainText('Kiezen');
 

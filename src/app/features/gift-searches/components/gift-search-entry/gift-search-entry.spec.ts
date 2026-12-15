@@ -45,7 +45,7 @@ describe('GiftSearchEntry', () => {
   it('no running search: a short explanation, the privacy note and "Nieuwe zoektocht" to /gifts/new?for=jan', async () => {
     page.value.set({ items: [giftSearchSummary({ phase: 'handed-over' })], nextCursor: null });
     await show({ id: 'jan', firstName: 'Jan' });
-    expect(el().querySelector('h2').textContent).toContain('Samen een cadeau zoeken');
+    expect(el().querySelector('h2').textContent).toContain('Cadeauzoektocht voor Jan');
     expect(el().textContent).toContain('Jan ziet dit niet');
     expect(el().textContent).toContain('Verzamel ideeën, stem en kies samen met familie of vrienden.');
     expect(el().querySelectorAll('gimmi-gift-search-tile')).toHaveLength(0);
