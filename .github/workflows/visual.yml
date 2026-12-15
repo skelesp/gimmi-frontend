@@ -1,0 +1,77 @@
+# Visuele baseline tegen de build van de branch zelf (sc-3752): zo hoort een nieuwe baseline in dezelfde PR als de
+# UI-wijziging, en faalt de test niet eerst op develop. De build gebruikt de testomgeving (api-test.gimmi.be) en
+# draait op http://localhost:4200 (staat in ALLOWED_ORIGINS). Met "Run workflow" en update_baseline maakt hij de
+# beelden opnieuw: artifact visual-baseline, te committen in de PR (zie docs/claude/ci.md).
+name: Visual
+
+on:
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      update_baseline:
+        description: 'Recreate the visual baseline (artifact visual-baseline, zie docs/claude/ci.md)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NG_CLI_ANALYTICS: 'false'
+  E2E_VISUAL: '1'
+  E2E_BASE_URL: http://localhost:4200
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # De smoke-run gebruikt dezelfde vaste accounts; niet tegelijk draaien.
+      - name: Wacht tot er geen smoke-run bezig is
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            busy=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow smoke.yml --status in_progress --json databaseId --jq length)
+            [ "$busy" = 0 ] && exit 0
+            echo "poging $i: smoke-run bezig"; sleep 20
+          done
+          echo "::warning::Smoke-run nog bezig na 20 minuten; de visuele test draait toch"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx ng build --configuration test
+      - run: npx playwright install --with-deps chromium
+      - name: Serveer de build op localhost:4200
+        run: |
+          node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/serve-dist.ts dist/gimmi 4200 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4200/ -o /dev/null && exit 0; sleep 1; done
+          echo "::error::De build is niet bereikbaar op localhost:4200"; exit 1
+      - name: Vergelijk met de baseline
+        if: ${{ !inputs.update_baseline }}
+        run: npx playwright test e2e/visual.spec.ts
+      - name: Maak de baseline opnieuw
+        if: inputs.update_baseline
+        run: npx playwright test e2e/visual.spec.ts --update-snapshots
+      - uses: actions/upload-artifact@v7
+        if: inputs.update_baseline
+        with:
+          name: visual-baseline
+          path: e2e/__screenshots__/
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
