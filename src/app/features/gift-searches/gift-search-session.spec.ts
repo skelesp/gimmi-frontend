@@ -63,7 +63,8 @@ describe('GiftSearchSession', () => {
       purchase: vi.fn().mockName('purchase'),
       cancelPurchase: vi.fn().mockName('cancelPurchase').mockReturnValue(of(undefined)),
       handOver: vi.fn().mockName('handOver'),
-      delete: vi.fn().mockName('delete').mockReturnValue(of(undefined))
+      delete: vi.fn().mockName('delete').mockReturnValue(of(undefined)),
+      update: vi.fn().mockName('update')
     };
     notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
@@ -208,6 +209,21 @@ describe('GiftSearchSession', () => {
     expect(await session.invite({ personId: 'els' })).toBe(true);
     expect(data.invite).toHaveBeenCalledWith('gs1', { personId: 'els' });
     expect(search.reload).toHaveBeenCalled();
+  });
+
+  it('setGroupChat: shows the answer at once, without reading again (sc-3668)', async () => {
+    const linked = giftSearch({ groupChatUrl: 'https://m.me/j/x' });
+    data.update.mockReturnValue(of(linked));
+    expect(await session.setGroupChat('https://m.me/j/x')).toBe(true);
+    expect(data.update).toHaveBeenCalledWith('gs1', { groupChatUrl: 'https://m.me/j/x' });
+    expect(session.search()).toEqual(linked);
+    expect(search.reload).not.toHaveBeenCalled();
+  });
+
+  it('setGroupChat that fails: false, the search stays as it was', async () => {
+    data.update.mockReturnValue(throwError(() => problem('validation', 400)));
+    expect(await session.setGroupChat(null)).toBe(false);
+    expect(session.search()).toEqual(giftSearch());
   });
 
   it('a conflict: everything is read again, with a warning that someone else changed the search', async () => {

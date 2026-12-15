@@ -1967,6 +1967,14 @@ export interface components {
             handoverDate: string;
             /** @description The total budget for the gift, or `null`. How it is split among the participants is out of scope. */
             budget: components["schemas"]["Money"] | null;
+            /**
+             * Format: uri
+             * @description A link to an existing group chat of the participants (WhatsApp, Messenger, …), or `null` (sc-3668).
+             *     Only a link: Gimmi does not embed or read the chat. Every participant may set it with `PATCH`; only
+             *     `https` links are accepted.
+             * @example https://chat.whatsapp.com/AbCdEfGhIjK
+             */
+            groupChatUrl: string | null;
             phase: components["schemas"]["GiftSearchPhase"];
             participants: components["schemas"]["GiftSearchParticipant"][];
             /**
@@ -2158,6 +2166,8 @@ export interface components {
         GiftSearchUpdate: {
             occasion?: components["schemas"]["Occasion"];
             handoverDate?: components["schemas"]["handoverDate"];
+            /** @description An `https` link to the group chat; `null` removes it. */
+            groupChatUrl?: components["schemas"]["groupChatUrl"];
             /** @description `null` clears the budget. */
             budget?: components["schemas"]["Money"] | null;
         };
@@ -2364,6 +2374,14 @@ export interface components {
          * @example Lies
          */
         name: string;
+        /**
+         * Format: uri
+         * @description A link to an existing group chat of the participants (WhatsApp, Messenger, …), or `null` (sc-3668).
+         *     Only a link: Gimmi does not embed or read the chat. Every participant may set it with `PATCH`; only
+         *     `https` links are accepted.
+         * @example https://chat.whatsapp.com/AbCdEfGhIjK
+         */
+        groupChatUrl: string | null;
         /**
          * Format: uri
          * @description Link of an own idea (optional); `null` for a wish (its links are on the wish).

@@ -221,6 +221,14 @@ export class GiftSearchSession {
     return true;
   }
 
+  /** Links the group chat of the participants, or removes it with `null` (sc-3668). Shows the answer at once. */
+  async setGroupChat(url: string | null): Promise<boolean> {
+    const updated = await this.run(this.data.update(this.requireId(), { groupChatUrl: url }));
+    if (!updated) return false;
+    this.searchResource.value.set(updated);
+    return true;
+  }
+
   /**
    * "Zoektocht stopzetten" (sc-3731): the search is deleted, its reservation lapses. `true` when it went well; the page
    * then leaves, as the search no longer exists.

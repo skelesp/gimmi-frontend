@@ -7,7 +7,7 @@ import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faChevronLeft, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faChevronLeft, faComments, faPen, faUserPlus } from '@fortawesome/free-solid-svg-icons';
 import { ApiProblem } from '../../../../core/api/api-problem';
 import { ProblemNotifier } from '../../../../core/api/problem-notifier';
 import { PageTitle } from '../../../../core/page-title';
@@ -15,6 +15,7 @@ import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
 import { daysUntilText, occasionLabel, participantInitials, participantName, recipientName } from '../../gift-search';
 import { GiftSearchSession } from '../../gift-search-session';
 import { GiftPurchases } from '../gift-purchases/gift-purchases';
+import { GroupChatForm } from '../group-chat-form/group-chat-form';
 import { InviteForm } from '../invite-form/invite-form';
 import { PhaseSteps } from '../phase-steps/phase-steps';
 import { Shortlist } from '../shortlist/shortlist';
@@ -26,7 +27,8 @@ import { WishPanel } from '../wish-panel/wish-panel';
  * The page of one gift search (`/gifts/:giftSearchId`, sc-3644): who it is for, when and the budget, who searches along,
  * the phase, the shortlist and the wish list of the recipient. On a phone the wish list opens over the page; on desktop
  * it stands next to the shortlist. From buying on, the gift and who buys what take the place of the shortlist (sc-3652).
- * The owner can stop the search at the bottom of the page (sc-3731).
+ * The owner can stop the search at the bottom of the page (sc-3731). A participant can link the group chat of the
+ * participants (sc-3668); everyone then gets a button to it.
  */
 @Component({
   selector: 'gimmi-gift-search-page',
@@ -45,7 +47,7 @@ export class GiftSearchPage {
 
   private readonly giftSearchId = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('giftSearchId'))));
 
-  protected readonly icons = { back: faChevronLeft, invite: faUserPlus };
+  protected readonly icons = { back: faChevronLeft, invite: faUserPlus, chat: faComments, edit: faPen };
   protected readonly loading = this.session.searchResource.isLoading;
   protected readonly search = this.session.search;
   /** 404: the search does not exist or the viewer takes no part in it (the recipient never sees it). */
@@ -98,6 +100,11 @@ export class GiftSearchPage {
 
   protected invite(): void {
     this.modals.open(InviteForm, { injector: this.injector });
+  }
+
+  /** "Groep koppelen" (sc-3668): paste, change or remove the link to the group chat. */
+  protected linkGroupChat(): void {
+    this.modals.open(GroupChatForm, { injector: this.injector });
   }
 
   /** "Zoektocht stopzetten" (sc-3731): only the owner, asks first. */

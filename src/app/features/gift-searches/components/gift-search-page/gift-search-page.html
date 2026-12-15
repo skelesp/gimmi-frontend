@@ -35,11 +35,28 @@
         }
       </ul>
       <span class="text-muted small">{{ participantSummary() }}</span>
-      @if (search.viewer.can.invite) {
-        <button type="button" class="btn btn-link btn-sm ms-auto" (click)="invite()">
-          <fa-icon [icon]="icons.invite"></fa-icon> Uitnodigen
-        </button>
-      }
+      <div class="participant-actions">
+        @if (search.groupChatUrl) {
+          <a class="btn btn-outline-success btn-sm group-chat" [href]="search.groupChatUrl" target="_blank" rel="noopener noreferrer">
+            <fa-icon [icon]="icons.chat"></fa-icon> Groepsgesprek
+          </a>
+        }
+        @if (search.viewer.can.update) {
+          <button type="button" class="btn btn-link btn-sm" (click)="linkGroupChat()"
+            [attr.aria-label]="search.groupChatUrl ? 'Link naar het groepsgesprek wijzigen' : null">
+            @if (search.groupChatUrl) {
+              <fa-icon [icon]="icons.edit"></fa-icon>
+            } @else {
+              <fa-icon [icon]="icons.chat"></fa-icon> Groep koppelen
+            }
+          </button>
+        }
+        @if (search.viewer.can.invite) {
+          <button type="button" class="btn btn-link btn-sm" (click)="invite()">
+            <fa-icon [icon]="icons.invite"></fa-icon> Uitnodigen
+          </button>
+        }
+      </div>
     </section>
 
     <gimmi-phase-steps [phase]="search.phase" />
