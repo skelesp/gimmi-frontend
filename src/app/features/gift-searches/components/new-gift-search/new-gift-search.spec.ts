@@ -92,7 +92,7 @@ describe('NewGiftSearch', () => {
 
   describe('opened from the list of Jan (?for=jan)', () => {
     beforeEach(async () => {
-      profile.value.set({ ...jan, likes: [], dislikes: [], viewer: { isSelf: false, can: { update: false } } });
+      profile.value.set({ ...jan, likes: [], dislikes: [], viewer: { isSelf: false, can: { update: false, addWish: false } } });
       await show();
     });
 
@@ -194,7 +194,7 @@ describe('NewGiftSearch', () => {
   });
 
   it('?for= the viewer themself: nothing filled in', async () => {
-    profile.value.set({ id: 'sofie', firstName: 'Sofie', lastName: 'Gever', likes: [], dislikes: [], viewer: { isSelf: true, can: { update: true } } });
+    profile.value.set({ id: 'sofie', firstName: 'Sofie', lastName: 'Gever', likes: [], dislikes: [], viewer: { isSelf: true, can: { update: true, addWish: true } } });
     await show();
     expect(el().querySelector('.recipient-card')).toBeNull();
     expect(recipientPicker()).toBeTruthy();

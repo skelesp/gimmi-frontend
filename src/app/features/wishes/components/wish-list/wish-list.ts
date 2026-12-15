@@ -21,6 +21,8 @@ export class WishList implements OnChanges {
   private problems = inject(ProblemNotifier);
 
   @Input() receiver : { id: string; firstName: string };
+  /** The server's `viewer.can.addWish` of the person: only then the card to add a wish (sc-3594). */
+  @Input() canAddWish = false;
   readonly wishes = this.wishService.wishes;
   readonly loading = this.wishService.listLoading;
   readonly wishlistFilter = signal<WishStatus[]>(undefined);

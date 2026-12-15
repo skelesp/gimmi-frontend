@@ -180,11 +180,10 @@ describe('WishCard', () => {
             expect(component.wishActionItems[0].url).toBe('http://www.winkel.be');
         });
 
-        it('"Toegevoegd door" only if someone else created the wish', async () => {
+        it('never shows who added the wish, also when someone else did (sc-3594)', async () => {
             await show(makeWish({ status: 'open', createdBy: carl, viewer: 'rob' }));
-            expect(fixture.nativeElement.textContent).toContain('Toegevoegd door Carl C.');
-            await show(makeWish({ status: 'open', viewer: 'rob' }));
             expect(fixture.nativeElement.textContent).not.toContain('Toegevoegd door');
+            expect(fixture.nativeElement.textContent).not.toContain('Carl');
         });
     });
 

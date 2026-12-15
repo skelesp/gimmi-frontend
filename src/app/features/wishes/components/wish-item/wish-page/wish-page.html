@@ -38,10 +38,6 @@
                     <fa-icon [icon]="calendarIcon" class="me-2"></fa-icon>
                     Toegevoegd op: {{wish.createdAt | date: 'dd/MM/\'yy' }}
                 </li>
-                <li class="list-group-item">
-                    <fa-icon [icon]="userIcon" class="me-2"></fa-icon>
-                    Idee van: {{wish.createdBy | fullName}}
-                </li>
                 <li class="list-group-item" [hidden]="!url">
                     <fa-icon [icon]="linkIcon" class="me-2"></fa-icon>
                     <a [href]="url" target="_blank">Externe website</a>

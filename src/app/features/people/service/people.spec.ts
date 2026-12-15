@@ -8,7 +8,7 @@ import { People, PersonProfile } from './people';
 
 const ria: PersonProfile = {
     id: 'p1', firstName: 'Ria', lastName: 'Receiver', likes: [{ text: 'Boeken', url: null }], dislikes: [],
-    viewer: { isSelf: true, can: { update: true } }
+    viewer: { isSelf: true, can: { update: true, addWish: true } }
 };
 
 describe('People', () => {
