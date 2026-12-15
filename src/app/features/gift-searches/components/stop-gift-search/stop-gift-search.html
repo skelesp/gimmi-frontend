@@ -1,0 +1,20 @@
+<div class="modal-header">
+  <h2 class="modal-title h5">Zoektocht stopzetten?</h2>
+  <button type="button" class="btn-close" aria-label="Sluiten" (click)="modal.dismiss()"></button>
+</div>
+<div class="modal-body">
+  <ul class="mb-3">
+    @if (othersText()) {
+      <li>{{ othersText() }}</li>
+    }
+    <li>De shortlist, de eigen ideeën en de stemmen zijn weg.</li>
+    @if (reserved()) {
+      <li>De reservatie vervalt: wat voor dit cadeau gereserveerd was, staat weer open op de lijst van {{ firstName() }}.</li>
+    }
+  </ul>
+  <p class="mb-0 fw-semibold">Dit kan je niet ongedaan maken.</p>
+</div>
+<div class="modal-footer">
+  <button type="button" class="btn btn-outline-secondary" (click)="modal.dismiss()">Annuleren</button>
+  <button type="button" class="btn btn-danger" [disabled]="session.busy()" (click)="confirm()">Stopzetten</button>
+</div>

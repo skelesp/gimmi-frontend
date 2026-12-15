@@ -52,6 +52,14 @@ export class GiftSearchesData {
     return this.api.resource('/gift-searches', () => ({ query: { phase: [...phases], limit: 100 } }));
   }
 
+  /**
+   * "Zoektocht stopzetten" (sc-3731): only the owner, not once handed over. The search is gone for every participant
+   * and its reservations are cancelled, so the wishes are open again.
+   */
+  delete(giftSearchId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}', { path: { giftSearchId } });
+  }
+
   /** The shortlist, sorted by the server (votes, then order of adding). */
   ideas(giftSearchId: () => string | null | undefined): HttpResourceRef<Schema<'GiftIdeaPage'> | undefined> {
     return this.api.resource('/gift-searches/{giftSearchId}/ideas', () => {

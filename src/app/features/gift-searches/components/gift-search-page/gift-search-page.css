@@ -60,6 +60,13 @@
   border: 2px dashed var(--bs-border-color);
 }
 
+.stop {
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--bs-border-color);
+  padding-top: 8px;
+}
+
 .section-label {
   margin: 0 0 8px;
   font-size: 13px;

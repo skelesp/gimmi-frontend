@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { addWish, clearGiftSearches, clearWishes, smokeAccounts } from './helpers/api';
-import { Account, login, newUserPage } from './helpers/flows';
+import { Account, login, newUserPage, wishCard } from './helpers/flows';
 
 // Gift searches (epic 1401): starting one from someone else's list (sc-3639), the recipient sees nothing of it, and the
-// shortlist (sc-3644), choosing and buying (sc-3652). No participants and no recipient without an account, so no mail
+// shortlist (sc-3644), choosing and buying (sc-3652), and stopping it (sc-3731). No participants and no recipient without an account, so no mail
 // goes out. Voting needs two participants and is covered by the unit tests; so is "Het cadeau is afgegeven", because a
 // search that is handed over can no longer be deleted. The fixed smoke accounts (sc-3283); afterAll removes the search and
 // the wishes again (also `npm run e2e:cleanup`).
@@ -214,6 +214,37 @@ test.describe('gift searches', () => {
     await purchases.getByRole('button', { name: 'Keuze wijzigen' }).click();
     await expect(page.locator('.step.now')).toHaveText('Kiezen');
     await expect(shortlist.getByRole('checkbox', { disabled: true })).toHaveCount(1);
+    await context.close();
+  });
+
+  test('the owner stops the search: gone from the planner, the wishes are open again (sc-3731)', async ({ browser }) => {
+    const { context, page } = await newUserPage(browser);
+    await login(page, giver);
+    await page.goto(searchUrl);
+
+    // Choose again, so the wishes of the gift are reserved in the name of the search.
+    const shortlist = page.locator('gimmi-shortlist');
+    await shortlist.getByRole('checkbox', { disabled: false }).check();
+    await expect(shortlist.locator('.tile.selected')).toHaveCount(2);
+    await shortlist.getByRole('button', { name: 'Kies dit cadeau' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Kies en reserveer' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.step.now')).toHaveText('Kopen');
+
+    await page.getByRole('button', { name: 'Zoektocht stopzetten' }).click();
+    await expect(dialog.getByRole('heading', { name: 'Zoektocht stopzetten?' })).toBeVisible();
+    await expect(dialog).toContainText(`De reservatie vervalt: wat voor dit cadeau gereserveerd was, staat weer open op de lijst van ${owner.firstName}.`);
+    await dialog.getByRole('button', { name: 'Stopzetten' }).click();
+    await expect(page).toHaveURL('/gifts');
+    await expect(page.getByText(`De zoektocht voor ${owner.firstName} is stopgezet.`)).toBeVisible();
+    await expect(page.locator(`a.tile[href="${searchUrl}"]`)).toHaveCount(0);
+
+    await page.goto(searchUrl);
+    await expect(page.getByText('We vonden deze zoektocht niet.')).toBeVisible();
+    await page.goto(`/people/${owner.id}`);
+    await expect(wishCard(page, wishA).getByRole('button', { name: 'Reserveer' })).toBeVisible();
+    await expect(wishCard(page, wishB).getByRole('button', { name: 'Reserveer' })).toBeVisible();
     await context.close();
   });
 });

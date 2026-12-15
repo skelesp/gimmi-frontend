@@ -62,7 +62,8 @@ describe('GiftSearchSession', () => {
       reopenChoice: vi.fn().mockName('reopenChoice').mockReturnValue(of(undefined)),
       purchase: vi.fn().mockName('purchase'),
       cancelPurchase: vi.fn().mockName('cancelPurchase').mockReturnValue(of(undefined)),
-      handOver: vi.fn().mockName('handOver')
+      handOver: vi.fn().mockName('handOver'),
+      delete: vi.fn().mockName('delete').mockReturnValue(of(undefined))
     };
     notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
@@ -368,6 +369,29 @@ describe('GiftSearchSession', () => {
       expect(session.search()?.phase).toBe('handed-over');
       data.handOver.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
       expect(await session.handOver()).toBe(false);
+    });
+  });
+
+  describe('stop (sc-3731)', () => {
+    it('deletes the search and says so', async () => {
+      expect(await session.stop()).toBe(true);
+      expect(data.delete).toHaveBeenCalledWith('gs1');
+      expect(notifications.showNotification).toHaveBeenCalledWith('De zoektocht voor Jan is stopgezet.', 'success');
+    });
+
+    it('handed over meanwhile: told, read again, no success message', async () => {
+      data.delete.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
+      expect(await session.stop()).toBe(false);
+      expect(problems.show).toHaveBeenCalled();
+      expect(search.reload).toHaveBeenCalled();
+      expect(notifications.showNotification).not.toHaveBeenCalled();
+    });
+
+    it('not the owner (403): only told', async () => {
+      data.delete.mockReturnValue(throwError(() => problem('forbidden', 403)));
+      expect(await session.stop()).toBe(false);
+      expect(problems.show).toHaveBeenCalled();
+      expect(search.reload).not.toHaveBeenCalled();
     });
   });
 

@@ -191,6 +191,15 @@ describe('GiftSearchesData', () => {
     expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/purchase').request.method).toBe('DELETE');
   });
 
+  it('delete: DELETE /gift-searches/{id} (sc-3731)', () => {
+    let done = false;
+    data.delete('gs1').subscribe({ complete: () => done = true });
+    const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+  });
+
   it('handOver: PUT /handover', () => {
     data.handOver('gs1').subscribe();
     const put = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/handover');

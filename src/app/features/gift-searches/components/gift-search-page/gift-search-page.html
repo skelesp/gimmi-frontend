@@ -59,5 +59,11 @@
         }
       </div>
     </div>
+
+    @if (search.viewer.can.delete) {
+      <footer class="stop">
+        <button type="button" class="btn btn-link btn-sm text-danger" (click)="stop()">Zoektocht stopzetten</button>
+      </footer>
+    }
   </div>
 }

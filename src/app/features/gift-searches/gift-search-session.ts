@@ -221,6 +221,17 @@ export class GiftSearchSession {
     return true;
   }
 
+  /**
+   * "Zoektocht stopzetten" (sc-3731): the search is deleted, its reservation lapses. `true` when it went well; the page
+   * then leaves, as the search no longer exists.
+   */
+  async stop(): Promise<boolean> {
+    const recipient = this.recipientFirstName();
+    if (!(await this.done(this.data.delete(this.requireId())))) return false;
+    this.notifications.showNotification(`De zoektocht voor ${recipient} is stopgezet.`, 'success');
+    return true;
+  }
+
   /** Reads the search, the shortlist and the wishes again. */
   reloadAll(): void {
     for (const resource of [this.searchResource, this.ideasResource, this.toReviewResource, this.hiddenResource, this.reservedResource]) {
