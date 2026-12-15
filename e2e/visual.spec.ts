@@ -3,11 +3,12 @@ import { clearWishes, smokeAccounts } from './helpers/api';
 import { Account, createWish, input, login, newUserPage, wishCard } from './helpers/flows';
 
 // Visual baseline before the Angular climb and Bootstrap 4 → 5 (sc-3277): screenshots of the core screens,
-// on desktop and mobile. The images are only comparable on the same renderer, so they run in CI
-// (Linux) or with E2E_VISUAL=1; the baselines come from CI (see docs/claude/ci.md).
+// on desktop and mobile. The images are only comparable on the same renderer; the baselines come from the
+// workflow visual.yml (Linux), which runs this spec against the build of each PR (sc-3752, see docs/claude/ci.md).
+// It only runs with E2E_VISUAL=1, so the smoke run against the deployed site leaves it out.
 // Fixed names and titles, so the images are stable; dates and other changing parts are masked.
 
-test.skip(!process.env.CI && !process.env.E2E_VISUAL, 'The visual baseline only runs in CI or with E2E_VISUAL=1');
+test.skip(!process.env.E2E_VISUAL, 'The visual baseline only runs with E2E_VISUAL=1 (workflow visual.yml)');
 
 const runId = `${Date.now().toString(36)}v`;
 const owner: Account = { ...smokeAccounts.owner };
