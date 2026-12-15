@@ -13,6 +13,7 @@ import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
 import { GiftSearchSession } from '../../gift-search-session';
 import { daysUntilText } from '../../gift-search';
 import { fakeSession, giftSearch } from '../../gift-search.testing';
+import { GroupChatForm } from '../group-chat-form/group-chat-form';
 import { InviteForm } from '../invite-form/invite-form';
 import { StopGiftSearch } from '../stop-gift-search/stop-gift-search';
 import { WishPanel } from '../wish-panel/wish-panel';
@@ -108,6 +109,36 @@ describe('GiftSearchPage', () => {
     expect(modals.open).toHaveBeenCalledWith(InviteForm, expect.objectContaining({ injector: expect.anything() }));
     const injector = modals.open.mock.lastCall![1].injector;
     expect(injector.get(GiftSearchSession)).toBe(session);
+  });
+
+  it('no group chat yet: "Groep koppelen" opens the window with the session of the page, no link (sc-3668)', async () => {
+    await show();
+    expect(el().querySelector('a.group-chat')).toBeNull();
+    button('Groep koppelen')!.click();
+    expect(modals.open).toHaveBeenCalledWith(GroupChatForm, expect.objectContaining({ injector: expect.anything() }));
+    expect(modals.open.mock.lastCall![1].injector.get(GiftSearchSession)).toBe(session);
+  });
+
+  it('a linked group chat: a button to it in a new tab, and a pencil to change it (sc-3668)', async () => {
+    session.searchFake.value.set({ ...giftSearch(), groupChatUrl: 'https://chat.whatsapp.com/Abc' });
+    await show();
+    const link = el().querySelector<HTMLAnchorElement>('a.group-chat')!;
+    expect(link.textContent).toContain('Groepsgesprek');
+    expect(link.href).toBe('https://chat.whatsapp.com/Abc');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener noreferrer');
+    expect(button('Groep koppelen')).toBeUndefined();
+    button('Link naar het groepsgesprek wijzigen')!.click();
+    expect(modals.open).toHaveBeenCalledWith(GroupChatForm, expect.anything());
+  });
+
+  it('without the right to change the search: the link to the group, but nothing to change it (sc-3668)', async () => {
+    const search = giftSearch();
+    session.searchFake.value.set({ ...search, groupChatUrl: 'https://m.me/j/x', viewer: { ...search.viewer, can: { ...search.viewer.can, update: false } } });
+    await show();
+    expect(el().querySelector('a.group-chat')).toBeTruthy();
+    expect(button('Link naar het groepsgesprek wijzigen')).toBeUndefined();
+    expect(button('Groep koppelen')).toBeUndefined();
   });
 
   it('without the right to invite or add: no "Uitnodigen" and no wish list next to the shortlist', async () => {

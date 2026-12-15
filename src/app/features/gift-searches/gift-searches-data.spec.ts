@@ -191,6 +191,17 @@ describe('GiftSearchesData', () => {
     expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1/purchase').request.method).toBe('DELETE');
   });
 
+  it('update: PATCH /gift-searches/{id} as merge-patch, e.g. the group chat link (sc-3668)', () => {
+    let changed: unknown;
+    data.update('gs1', { groupChatUrl: 'https://chat.whatsapp.com/Abc' }).subscribe(search => changed = search);
+    const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.headers.get('Content-Type')).toBe('application/merge-patch+json');
+    expect(request.request.body).toEqual({ groupChatUrl: 'https://chat.whatsapp.com/Abc' });
+    request.flush(giftSearch({ groupChatUrl: 'https://chat.whatsapp.com/Abc' }));
+    expect(changed).toEqual(giftSearch({ groupChatUrl: 'https://chat.whatsapp.com/Abc' }));
+  });
+
   it('delete: DELETE /gift-searches/{id} (sc-3731)', () => {
     let done = false;
     data.delete('gs1').subscribe({ complete: () => done = true });

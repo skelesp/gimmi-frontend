@@ -12,6 +12,7 @@ export function giftSearch(overrides: Partial<GiftSearch> = {}): GiftSearch {
     occasion: 'birthday',
     handoverDate: '2027-02-14',
     budget: { amount: 20000, currency: 'EUR' },
+    groupChatUrl: null,
     phase: 'choosing',
     participants: [
       { id: 'pa1', person: { id: 'sofie', firstName: 'Sofie', lastName: 'Gever' }, status: 'joined', role: 'owner', joinedAt: '2026-12-08T10:00:00Z' }
@@ -106,6 +107,7 @@ export function fakeSession(search: GiftSearch | null = giftSearch()) {
     addOwnIdea: vi.fn().mockName('GiftSearchSession.addOwnIdea').mockResolvedValue(true),
     vote: vi.fn().mockName('GiftSearchSession.vote').mockResolvedValue(undefined),
     invite: vi.fn().mockName('GiftSearchSession.invite').mockResolvedValue(true),
+    setGroupChat: vi.fn().mockName('GiftSearchSession.setGroupChat').mockResolvedValue(true),
     reloadAll: vi.fn().mockName('GiftSearchSession.reloadAll'),
     select: vi.fn().mockName('GiftSearchSession.select').mockResolvedValue(true),
     selectOnly: vi.fn().mockName('GiftSearchSession.selectOnly').mockResolvedValue(true),

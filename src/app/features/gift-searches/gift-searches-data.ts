@@ -52,6 +52,11 @@ export class GiftSearchesData {
     return this.api.resource('/gift-searches', () => ({ query: { phase: [...phases], limit: 100 } }));
   }
 
+  /** Changes the search (JSON Merge Patch): occasion, date, budget or the group chat link (sc-3668). */
+  update(giftSearchId: string, change: Schema<'GiftSearchUpdate'>): Observable<GiftSearch> {
+    return this.api.patch('/gift-searches/{giftSearchId}', { path: { giftSearchId }, body: change });
+  }
+
   /**
    * "Zoektocht stopzetten" (sc-3731): only the owner, not once handed over. The search is gone for every participant
    * and its reservations are cancelled, so the wishes are open again.
