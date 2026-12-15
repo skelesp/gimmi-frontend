@@ -7,7 +7,7 @@ import { GiftSearchesData } from '../../gift-searches-data';
 import { GiftSearchTile } from '../gift-search-tile/gift-search-tile';
 
 /**
- * The widget "Samen een cadeau zoeken" on the list of someone else: the running searches for that person in which the
+ * The widget "Cadeauzoektocht voor Jan" on the list of someone else: the running searches for that person in which the
  * viewer takes part (the server only lists the viewer's own), soonest handover first, and a button for a new one.
  * The parent never shows it on the viewer's own list, and without a receiver it asks nothing, so the recipient cannot
  * learn about a search.
