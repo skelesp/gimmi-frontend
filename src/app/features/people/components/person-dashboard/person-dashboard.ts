@@ -28,6 +28,7 @@ export class PersonDashboard {
   readonly profile = computed(() => this.profileResource.hasValue() ? this.profileResource.value() : null);
   readonly personIsUser = computed(() => this.profile()?.viewer.isSelf ?? false);
   readonly canEdit = computed(() => this.profile()?.viewer.can.update ?? false);
+  readonly canAddWish = computed(() => this.profile()?.viewer.can.addWish ?? false);
   /** The person whose list is shown. The same object for the same person, so saving the likes does not reload the wishes. */
   readonly receiver = computed(() => {
     const profile = this.profile();

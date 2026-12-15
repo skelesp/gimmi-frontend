@@ -104,9 +104,9 @@ describe('WishPage', () => {
         expect(TestBed.inject(Title).getTitle()).toContain('| Fiets');
     });
 
-    it('open wish of someone else: date, creator, not reserved yet; empty fields hidden', async () => {
+    it('open wish of someone else: date, not reserved yet, not who added it (sc-3594); empty fields hidden', async () => {
         await show(makeWish({ viewer: 'rob' }));
-        expect(lines()).toEqual(['Toegevoegd op: 03/10/26', 'Idee van: Carl Creator', 'Nog niet gereserveerd']);
+        expect(lines()).toEqual(['Toegevoegd op: 03/10/26', 'Nog niet gereserveerd']);
     });
 
     it('colour, size, description and external website appear when they are filled in', async () => {

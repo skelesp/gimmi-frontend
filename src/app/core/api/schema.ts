@@ -381,9 +381,12 @@ export interface paths {
         put?: never;
         /**
          * Add a wish to someone's list
-         * @description Adds a wish to the list of the person in the path. The creator is the viewer (from the token). Anyone
-         *     who is logged in may add a wish to any list, their own or someone else's; on another person's list it
-         *     is an idea from the creator, visible to the receiver.
+         * @description Adds a wish to the list of the person in the path. The creator is the viewer (from the token).
+         *
+         *     - Only the person themselves may add a wish to their list (`Person.viewer.can.addWish`); anyone else
+         *       gets 403. An idea for someone else belongs in a gift search (`addGiftIdea`). Until sc-3594 anyone who
+         *       was logged in could add an idea to any list; those wishes still exist, with a `createdBy` other than
+         *       the receiver.
          */
         post: operations["createWish"];
         delete?: never;
@@ -1695,6 +1698,12 @@ export interface components {
             can: {
                 /** @description `PATCH /people/{personId}`: only the person themselves. */
                 update: boolean;
+                /**
+                 * @description `POST /people/{personId}/wishes`: only the person themselves (sc-3594). An idea for someone else
+                 *     belongs in a gift search. Clients show "add a wish" when this is `true`, so the right can later be
+                 *     given to others without a client change.
+                 */
+                addWish: boolean;
             } & {
                 [key: string]: boolean;
             };
@@ -3364,6 +3373,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["ImageNotFound"];

@@ -33,8 +33,9 @@ describe('WishList', () => {
         return apiWish({ id: title, title: title, price: { amount: 1000, currency: 'EUR' }, links: [], receiver: ria, createdBy: ria, status });
     }
 
-    async function load(list: Wish[]) {
+    async function load(list: Wish[], canAddWish = true) {
         component.receiver = ria;
+        component.canAddWish = canAddWish;
         component.ngOnChanges({ receiver: new SimpleChange(null, ria, true) });
         await fixture.whenStable();
         wishes.set(list);
@@ -129,10 +130,16 @@ describe('WishList', () => {
         expect(cards()).toEqual(['open']);
     });
 
-    it('the card to add a wish is always at the front, with the recipient', async () => {
+    it('the card to add a wish is at the front, with the recipient, when the viewer may add one', async () => {
         await load([wish('open', 'open')]);
         const create = fixture.debugElement.query(el => el.name === 'gimmi-wish-create-card');
         expect(create.nativeElement.receiver).toBe(ria);
+    });
+
+    it('no card to add a wish on a list where the viewer may not add one (sc-3594)', async () => {
+        await load([wish('open', 'open')], false);
+        expect(fixture.debugElement.query(el => el.name === 'gimmi-wish-create-card')).toBeNull();
+        expect(cards()).toEqual(['open']);
     });
 
     it('empty list: notice with the first name of the recipient', async () => {

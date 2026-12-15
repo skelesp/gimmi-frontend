@@ -27,7 +27,7 @@ describe('PersonDashboard', () => {
         return {
             id: 'ria', firstName: 'Ria', lastName: 'Receiver',
             likes: [{ text: 'Boeken', url: null }], dislikes: [],
-            viewer: { isSelf, can: { update: isSelf } }
+            viewer: { isSelf, can: { update: isSelf, addWish: isSelf } }
         };
     }
 
@@ -87,12 +87,14 @@ describe('PersonDashboard', () => {
         expect(el().textContent).not.toContain('Ga naar mijn lijst');
         expect(fixture.componentInstance.personIsUser()).toBe(false);
         expect(kind('gimmi-extra-info').nativeElement.canEdit).toBe(false);
+        expect(kind('gimmi-wish-list').nativeElement.canAddWish).toBe(false);
     });
 
     it('own list (viewer.isSelf): extra info editable (viewer.can.update)', async () => {
         await show(ria(true), testUser({ id: 'ria', firstName: 'Ria', lastName: 'Receiver', fullName: 'Ria Receiver', email: 'ria@gimmi.be' }));
         expect(fixture.componentInstance.personIsUser()).toBe(true);
         expect(kind('gimmi-extra-info').nativeElement.canEdit).toBe(true);
+        expect(kind('gimmi-wish-list').nativeElement.canAddWish).toBe(true);
     });
 
     it('list of someone else: the entry to a gift search for that person (sc-3639)', async () => {

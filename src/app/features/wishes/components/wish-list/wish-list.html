@@ -28,9 +28,11 @@
 }
 @if (wishes() && !loading()) {
   <div class="card-columns">
-    <gimmi-wish-create-card
-      [receiver]="receiver"
-    ></gimmi-wish-create-card>
+    @if (canAddWish) {
+      <gimmi-wish-create-card
+        [receiver]="receiver"
+      ></gimmi-wish-create-card>
+    }
     @for (wish of wishes() | filterOnState:wishlistFilter(); track wish) {
       <gimmi-wish-card
         [wish]="wish">

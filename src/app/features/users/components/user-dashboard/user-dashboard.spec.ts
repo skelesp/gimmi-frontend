@@ -24,7 +24,7 @@ describe('UserDashboard', () => {
   const ilse: PersonProfile = {
     id: 'u1', firstName: 'Ilse', lastName: 'Ingelogd', likes: [], dislikes: [],
     birthday: { year: 1990, month: 3, day: 7 }, birthdayVisibility: 'full',
-    viewer: { isSelf: true, can: { update: true } }
+    viewer: { isSelf: true, can: { update: true, addWish: true } }
   };
 
   function el(): HTMLElement { return fixture.nativeElement; }

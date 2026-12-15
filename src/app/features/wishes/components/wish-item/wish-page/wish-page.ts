@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { faCalendarPlus, faCheck, faComment, faExpand, faExternalLinkAlt, faGift, faListAlt, faPaintBrush, faUser } from '@fortawesome/free-solid-svg-icons';
+import { faCalendarPlus, faCheck, faComment, faExpand, faExternalLinkAlt, faGift, faListAlt, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
 
 import { PageTitle } from 'src/app/core/page-title';
 import { WishItem } from '../wish-item';
@@ -34,7 +34,6 @@ export class WishPage extends WishItem {
   get url(): string | null { return wishUrl(this.wish); }
   listIcon: IconDefinition = faListAlt;
   calendarIcon: IconDefinition = faCalendarPlus;
-  userIcon: IconDefinition = faUser;
   linkIcon: IconDefinition = faExternalLinkAlt;
   giftIcon: IconDefinition = faGift;
   colorIcon: IconDefinition = faPaintBrush;

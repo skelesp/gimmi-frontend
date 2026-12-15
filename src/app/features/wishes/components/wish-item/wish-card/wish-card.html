@@ -33,14 +33,6 @@
         {{wish.price | euros | currency : "EUR" : 'symbol' : '1.2-2'}}</p>
       </div>
     </div>
-    <!-- Row with "idea of" -->
-    @if (wish.createdBy.id !== wish.receiver.id) {
-      <div class="row g-0 text-end">
-        <div class="col-11">
-          <p class="text-muted text-truncate">Toegevoegd door {{wish.createdBy.firstName}} {{wish.createdBy.lastName.charAt(0)}}.</p>
-        </div>
-      </div>
-    }
     <!-- CTA's -->
     <div class="row g-0 mt-2">
       <gimmi-wish-call-to-action-button
