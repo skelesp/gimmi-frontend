@@ -1,17 +1,29 @@
-/* Name on the left, the actions for this list on the right; on a narrow screen the actions go under the name. */
+/*
+ * Above the wish list: the name with a share link under it and the likes; on the list of someone else the widget
+ * "Samen een cadeau zoeken" to the right of it (under the name on a narrow screen).
+ */
+.person-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 2rem;
+  margin-bottom: 1rem;
+}
+
+@media (min-width: 992px) {
+  .person-top.with-searches {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+  }
+}
+
 .person-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1rem;
 }
 
 .person-name {
   font-size: calc(1.375rem + 1.5vw);
   font-weight: 600;
-  margin: 0;
+  margin: 0 0 0.125rem;
   line-height: 1.2;
 }
 
@@ -19,9 +31,10 @@
   .person-name { font-size: 2.25rem; }
 }
 
-.person-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0.5rem;
+/* On a phone the widget comes right after the name, before the likes. */
+@media (max-width: 991.98px) {
+  .person-top.with-searches .person-main { display: contents; }
+  .person-top.with-searches .person-header { order: 1; margin-bottom: 0; }
+  .person-top.with-searches .person-searches { order: 2; }
+  .person-top.with-searches gimmi-extra-info { order: 3; }
 }

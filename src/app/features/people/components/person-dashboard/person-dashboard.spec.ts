@@ -74,11 +74,11 @@ describe('PersonDashboard', () => {
         expect(kind('gimmi-wish-list')).toBeNull();
     });
 
-    it('shows the name, a labelled share button and the wish list of the person', async () => {
+    it('shows the name, a share link and the wish list of the person', async () => {
         await show(ria(), ilse);
         expect(el().querySelector('h1').textContent.trim()).toBe('Ria Receiver');
         expect(kind('gimmi-share').nativeElement.personToShare).toMatchObject({ id: 'ria', firstName: 'Ria', lastName: 'Receiver' });
-        expect(kind('gimmi-share').nativeElement.getAttribute('label')).toBe('Delen');
+        expect(kind('gimmi-share').nativeElement.label).toBe('Deel deze lijst');
         expect(kind('gimmi-wish-list').nativeElement.receiver).toMatchObject({ id: 'ria', firstName: 'Ria', lastName: 'Receiver' });
     });
 

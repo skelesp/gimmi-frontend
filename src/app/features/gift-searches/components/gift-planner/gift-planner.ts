@@ -1,12 +1,12 @@
-import { CurrencyPipe, NgTemplateOutlet } from '@angular/common';
+import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faChevronDown, faChevronRight, faChevronUp, faPlus } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faChevronUp, faPlus } from '@fortawesome/free-solid-svg-icons';
 import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
 import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
-import { GiftSearchSummary, daysUntilText, dutchDay, occasionLabel, phaseLabel, recipientName } from '../../gift-search';
 import { GiftSearchesData } from '../../gift-searches-data';
+import { GiftSearchTile } from '../gift-search-tile/gift-search-tile';
 
 /**
  * The Cadeau planner (`/gifts`, sc-3592): the viewer's running gift searches, soonest handover first, with the total
@@ -18,14 +18,14 @@ import { GiftSearchesData } from '../../gift-searches-data';
   templateUrl: './gift-planner.html',
   styleUrl: './gift-planner.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, FaIconComponent, NgbAlert, NgTemplateOutlet, CurrencyPipe, EurosPipe]
+  imports: [RouterLink, FaIconComponent, NgbAlert, CurrencyPipe, EurosPipe, GiftSearchTile]
 })
 export class GiftPlanner {
   private data = inject(GiftSearchesData);
   private readonly runningPage = this.data.inPhases(['choosing', 'buying', 'handing-over']);
   private readonly finishedPage = this.data.inPhases(['handed-over']);
 
-  protected readonly icons = { add: faPlus, open: faChevronRight, folded: faChevronDown, unfolded: faChevronUp };
+  protected readonly icons = { add: faPlus, folded: faChevronDown, unfolded: faChevronUp };
 
   protected readonly loading = computed(() => this.runningPage.isLoading() && !this.runningPage.hasValue());
   protected readonly failed = computed(() => !!this.runningPage.error());
@@ -39,17 +39,4 @@ export class GiftPlanner {
     return priced.length ? { amount: priced.reduce((sum, search) => sum + search.totalPrice!.amount, 0), currency: 'EUR' as const } : null;
   });
   protected readonly showFinished = signal(false);
-
-  protected title(search: GiftSearchSummary): string {
-    return `${occasionLabel(search.occasion)} · ${recipientName(search.recipient)}`;
-  }
-
-  protected readonly phaseLabel = phaseLabel;
-  protected readonly daysUntilText = daysUntilText;
-  protected readonly dutchDay = dutchDay;
-
-  /** The colour of the phase badge; an unknown phase is grey. */
-  protected phaseClass(phase: string): string {
-    return ({ choosing: 'phase-choosing', buying: 'phase-buying', 'handing-over': 'phase-handing-over' } as Record<string, string>)[phase] ?? 'phase-other';
-  }
 }

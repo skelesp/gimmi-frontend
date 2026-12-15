@@ -10,17 +10,12 @@
 
 @if (profile(); as person) {
   <div>
-    <header class="person-header">
-      <h1 class="person-name">{{person.firstName}} {{person.lastName}}</h1>
-      <div class="person-actions">
-        <gimmi-share [personToShare]="receiver()" label="Delen"></gimmi-share>
-        @if (!personIsUser()) {
-          <gimmi-gift-search-entry [receiver]="receiver()" />
-        }
-      </div>
-    </header>
-    <div class="row mb-2">
-      <div class="col">
+    <div class="person-top" [class.with-searches]="!personIsUser()">
+      <div class="person-main">
+        <header class="person-header">
+          <h1 class="person-name">{{person.firstName}} {{person.lastName}}</h1>
+          <gimmi-share [personToShare]="receiver()" [label]="personIsUser() ? 'Deel je lijst' : 'Deel deze lijst'"></gimmi-share>
+        </header>
         <gimmi-extra-info
           [personId]="person.id"
           [firstName]="person.firstName"
@@ -30,6 +25,9 @@
           (saved)="updateProfile($event)">
         </gimmi-extra-info>
       </div>
+      @if (!personIsUser()) {
+        <gimmi-gift-search-entry class="person-searches" [receiver]="receiver()" />
+      }
     </div>
     <div class="row">
       <div class="col">
