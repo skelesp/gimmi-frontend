@@ -47,7 +47,19 @@ export const errorMessages: Record<ProblemCode, string> = {
   'recipient-is-self': 'Je kan geen zoektocht voor jezelf starten.',
   'wish-of-other-person': 'Deze wens staat niet op de lijst van de ontvanger.',
   'gift-idea-is-wish': 'Een wens pas je aan op de wenslijst, niet in de zoektocht.',
-  'gift-search-not-found': 'We vonden deze zoektocht niet.'
+  'gift-search-not-found': 'We vonden deze zoektocht niet.',
+  'not-wish-owner': 'Alleen wie de wens op zijn lijst heeft of ze toevoegde, kan ze aanpassen of verwijderen.',
+  'wish-on-own-list': 'Deze wens staat al op je eigen lijst.',
+  'not-giver': 'Alleen wie de wens reserveerde, kan de reservatie annuleren.',
+  'not-receiver': 'Alleen wie de wens op zijn lijst heeft, kan bevestigen dat het cadeau ontvangen is.',
+  'not-own-profile': 'Je kan alleen je eigen profiel aanpassen.',
+  'not-own-list': 'Je kan alleen wensen op je eigen lijst zetten. Een idee voor iemand anders zet je in een zoektocht.',
+  'not-gift-search-owner': 'Alleen wie de zoektocht startte, kan ze verwijderen.',
+  'owner-not-removable': 'Wie de zoektocht startte, kan je niet verwijderen. Die kan de zoektocht wel zelf verlaten.',
+  'shortlist-full': 'De shortlist is vol. Haal eerst een idee weg.',
+  'too-many-participants': 'Deze zoektocht heeft al het maximale aantal deelnemers.',
+  'last-participant': 'Je bent de laatste deelnemer. Verwijder de zoektocht in plaats van ze te verlaten.',
+  'gift-idea-not-selected': 'Dit idee hoort niet bij het gekozen cadeau, dus je kan het niet kopen.'
 };
 
 // For a code this client does not know yet (clients must treat it as a generic error for the status).

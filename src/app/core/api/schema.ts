@@ -351,7 +351,7 @@ export interface paths {
         /**
          * Change your profile
          * @description Changes the fields that are sent (JSON Merge Patch, RFC 7396). Only the person themselves
-         *     (`viewer.can.update`); anyone else gets 403.
+         *     (`viewer.can.update`); anyone else gets 403 `not-own-profile`.
          */
         patch: operations["updatePerson"];
         trace?: never;
@@ -483,10 +483,16 @@ export interface paths {
          * Reserve a wish, or change your reservation
          * @description Reserves the wish for the viewer (the giver comes from the token), or changes the viewer's own
          *     reservation (`viewer.can.reserve`). Reserving is atomic: of two givers at the same time, one gets 200
-         *     and the other 409 `wish-already-reserved`. An existing reservation is never overwritten.
+         *     and the other 409 `wish-already-reserved`. An existing reservation of a giver is never overwritten by
+         *     another giver.
          *
-         *     - The receiver may not reserve their own wish (403). A gift from outside Gimmi is confirmed with
-         *       `PUT /wishes/{wishId}/fulfillment` instead.
+         *     - The receiver may reserve their own wish (sc-3759): it means "I buy it myself, or have it already".
+         *       Nobody can stop that, so it succeeds while the receiver sees the wish as `open`, also when another giver
+         *       has reserved it (which the receiver cannot know). That reservation is then gone: the wish leaves the gift
+         *       of the giver's gift search (a search that was only this reservation is deleted) and the giver gets a
+         *       mail. The receiver's reservation has no gift search (`giftSearchId` given: 409 `gift-search-mismatch`);
+         *       the receiver sees it as `reserved` and as its giver. A gift from outside Gimmi that has already come is
+         *       confirmed with `PUT /wishes/{wishId}/fulfillment` instead.
          *     - The creator of an idea on someone else's list may reserve it.
          *     - A handover date in the past makes the wish `received` at once.
          *     - Once the handover date has come (`received`), the reservation can no longer be changed (409
@@ -512,11 +518,12 @@ export interface paths {
          * @description Cancels the viewer's own reservation; the wish is `open` again (`viewer.can.unreserve`). Only the giver,
          *     and only while the wish is `reserved`.
          *
-         *     - The receiver always gets 403, whether or not the wish is reserved, so the answer does not tell them.
+         *     - The receiver who did not reserve it themselves always gets 403 `not-giver`, whether or not the wish is
+         *       reserved, so the answer does not tell them.
          *     - A reservation of a gift search (sc-3658): the wish leaves the gift (unticked, its purchase gone; it
          *       stays on the shortlist). When nothing is ticked any more, a search that was buying is `choosing` again.
          *       A search that was only this reservation (one participant, no other idea) is deleted.
-         *     - Anyone else gets 404 if there is no reservation, and 403 if it is someone else's.
+         *     - Anyone else gets 404 if there is no reservation, and 403 `not-giver` if it is someone else's.
          */
         delete: operations["unreserveWish"];
         options?: never;
@@ -649,7 +656,7 @@ export interface paths {
         post?: never;
         /**
          * Stop a gift search
-         * @description Deletes the search; only the owner (`viewer.can.delete`, 403 for another participant). The reservations
+         * @description Deletes the search; only the owner (`viewer.can.delete`, 403 `not-gift-search-owner` for another participant). The reservations
          *     of the search are cancelled, so the wishes are open again. A search that is `handed-over` stays as it is
          *     (409 `gift-search-phase`): its wishes are received.
          */
@@ -692,7 +699,7 @@ export interface paths {
          *       and gets a mail with a link to the search.
          *     - An address without an account gets an invitation to register; until then the participant is `invited`.
          *     - The recipient cannot be added (404, so the answer does not tell anything new), and nobody twice (409
-         *       `already-participant`). At most 20 participants (409 `conflict`).
+         *       `already-participant`). At most 20 participants (409 `too-many-participants`).
          *     - Rate limited per user, like `POST /invitations` (429 with `Retry-After`).
          */
         post: operations["addParticipant"];
@@ -722,7 +729,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a participant
-         * @description Every participant may remove another participant, except the owner (403). To leave the search yourself,
+         * @description Every participant may remove another participant, except the owner (403 `owner-not-removable`). To leave the search yourself,
          *     use `DELETE /gift-searches/{giftSearchId}/membership`. The ideas, votes and purchases of the removed
          *     participant stay; their hidden wishes go.
          */
@@ -751,7 +758,7 @@ export interface paths {
         /**
          * Leave a gift search
          * @description The viewer leaves the search. When the owner leaves, the participant who joined first becomes owner. The
-         *     last participant cannot leave (409 `conflict`): they delete the search instead. Ideas, votes and purchases
+         *     last participant cannot leave (409 `last-participant`): they delete the search instead. Ideas, votes and purchases
          *     of the viewer stay.
          */
         delete: operations["leaveGiftSearch"];
@@ -849,7 +856,7 @@ export interface paths {
          *
          *     - A wish must be on the recipient's list (422 `wish-of-other-person`), open or reserved by this search
          *       (409 `wish-not-available`), and not on the shortlist yet (409 `already-on-shortlist`).
-         *     - At most 100 ideas (409 `conflict`).
+         *     - At most 100 ideas (409 `shortlist-full`).
          */
         post: operations["addGiftIdea"];
         delete?: never;
@@ -950,7 +957,7 @@ export interface paths {
         /**
          * Take on or tick off a part of the gift
          * @description `bought: false` = "Ik koop het"; `bought: true` = bought. The buyer is the viewer. Only for a part of the
-         *     gift (409 `conflict` for an idea that is not selected) and in `buying` or `handing-over` (409
+         *     gift (409 `gift-idea-not-selected` for an idea that is not selected) and in `buying` or `handing-over` (409
          *     `gift-search-phase`). When the last part is bought, the search goes to `handing-over` by itself
          *     (decision 15 of epic 1401).
          */
@@ -1132,9 +1139,24 @@ export interface components {
          *     | `wish-of-other-person` | 422 | The wish is not on the recipient's list (sc-3609). |
          *     | `gift-idea-is-wish` | 422 | Title, price and link of a wish are changed on the wish, not in the search (sc-3609). |
          *     | `gift-search-not-found` | 422 | `giftSearchId` is not a gift search the viewer takes part in (sc-3609). |
+         *     | `not-wish-owner` | 403 | Only the receiver and the creator can change or delete the wish (sc-3759). |
+         *     | `wish-on-own-list` | 403 | The wish is on the viewer's own list: there is nothing to copy (sc-3759). |
+         *     | `not-giver` | 403 | Only the giver can cancel the reservation (sc-3759). |
+         *     | `not-receiver` | 403 | Only the receiver can confirm the gift, or undo that (sc-3759). |
+         *     | `not-own-profile` | 403 | Only the person themselves can change their profile (sc-3759). |
+         *     | `not-own-list` | 403 | Only the person themselves can add a wish to their list (sc-3759). |
+         *     | `not-gift-search-owner` | 403 | Only the owner can delete the gift search (sc-3759). |
+         *     | `owner-not-removable` | 403 | The owner cannot be removed; they can leave the search themselves (sc-3759). |
+         *     | `shortlist-full` | 409 | The shortlist has the maximum number of ideas (sc-3759). |
+         *     | `too-many-participants` | 409 | The gift search has the maximum number of participants (sc-3759). |
+         *     | `last-participant` | 409 | The viewer is the last participant: delete the search instead of leaving it (sc-3759). |
+         *     | `gift-idea-not-selected` | 409 | The idea is not part of the gift, so it cannot be bought (sc-3759). |
+         *
+         *     `forbidden` and `conflict` remain for a refusal without a specific code; `conflict` mostly means that the
+         *     resource changed in between (read it again and retry).
          * @enum {string}
          */
-        ProblemCode: "validation" | "unauthenticated" | "forbidden" | "not-found" | "method-not-allowed" | "conflict" | "precondition-failed" | "payload-too-large" | "unsupported-media-type" | "unprocessable" | "rate-limited" | "internal" | "not-implemented" | "unavailable" | "wish-fulfilled" | "wish-already-reserved" | "wish-received" | "date-in-future" | "invalid-credentials" | "reauthentication-required" | "email-taken" | "password-too-weak" | "password-too-long" | "current-password-incorrect" | "image-not-found" | "image-url-invalid" | "image-unreachable" | "image-source-refused" | "image-gone" | "image-too-large" | "not-an-image" | "image-storage-unavailable" | "image-search-unavailable" | "gift-search-phase" | "wish-not-available" | "already-on-shortlist" | "gift-idea-locked" | "voting-not-open" | "nothing-selected" | "already-participant" | "gift-search-mismatch" | "recipient-is-self" | "wish-of-other-person" | "gift-idea-is-wish" | "gift-search-not-found";
+        ProblemCode: "validation" | "unauthenticated" | "forbidden" | "not-found" | "method-not-allowed" | "conflict" | "precondition-failed" | "payload-too-large" | "unsupported-media-type" | "unprocessable" | "rate-limited" | "internal" | "not-implemented" | "unavailable" | "wish-fulfilled" | "wish-already-reserved" | "wish-received" | "date-in-future" | "invalid-credentials" | "reauthentication-required" | "email-taken" | "password-too-weak" | "password-too-long" | "current-password-incorrect" | "image-not-found" | "image-url-invalid" | "image-unreachable" | "image-source-refused" | "image-gone" | "image-too-large" | "not-an-image" | "image-storage-unavailable" | "image-search-unavailable" | "gift-search-phase" | "wish-not-available" | "already-on-shortlist" | "gift-idea-locked" | "voting-not-open" | "nothing-selected" | "already-participant" | "gift-search-mismatch" | "recipient-is-self" | "wish-of-other-person" | "gift-idea-is-wish" | "gift-search-not-found" | "not-wish-owner" | "wish-on-own-list" | "not-giver" | "not-receiver" | "not-own-profile" | "not-own-list" | "not-gift-search-owner" | "owner-not-removable" | "shortlist-full" | "too-many-participants" | "last-participant" | "gift-idea-not-selected";
         /** ProblemFieldError */
         ProblemFieldError: {
             /**
@@ -1302,8 +1324,8 @@ export interface components {
          *
          *     | Value | Meaning |
          *     |---|---|
-         *     | `open` | Nobody has reserved the wish, or the viewer is the receiver and the handover date has not come yet. |
-         *     | `reserved` | A giver has reserved the wish and the handover date has not come yet. Never shown to the receiver: the receiver sees `open`. |
+         *     | `open` | Nobody has reserved the wish, or the viewer is the receiver, another giver reserved it and the handover date has not come yet. |
+         *     | `reserved` | A giver has reserved the wish and the handover date has not come yet. Shown to the receiver only for their own reservation (sc-3759); otherwise the receiver sees `open`. |
          *     | `received` | Reserved, and the handover date has come (Belgian time, the day itself included). The receiver now sees it too, and is asked to confirm. |
          *     | `fulfilled` | The receiver has confirmed the gift (`fulfillment`). Final for the wish fields: they can no longer be changed. |
          *
@@ -1362,11 +1384,12 @@ export interface components {
                 /** @description `POST /wishes/{wishId}/copies`: anyone who is logged in, except the receiver. */
                 copy: boolean;
                 /**
-                 * @description `PUT /wishes/{wishId}/reservation`: not the receiver, and the wish is `open` (a new reservation) or
-                 *     `reserved` by the viewer (changing it).
+                 * @description `PUT /wishes/{wishId}/reservation`: the wish is `open` (a new reservation) or `reserved` by the
+                 *     viewer (changing it). The receiver too (sc-3759): for them it is also true while another giver has
+                 *     reserved the wish, because they see it as `open` and their reservation takes over.
                  */
                 reserve: boolean;
-                /** @description `DELETE /wishes/{wishId}/reservation`: the giver, while the wish is `reserved`. */
+                /** @description `DELETE /wishes/{wishId}/reservation`: the giver (also the receiver who reserved it), while the wish is `reserved`. */
                 unreserve: boolean;
                 /**
                  * @description `PUT /wishes/{wishId}/fulfillment`: the receiver, in every status (when `fulfilled`, it changes the
@@ -1446,8 +1469,8 @@ export interface components {
          *
          *     | Viewer | Sees |
          *     |---|---|
-         *     | giver | every field |
-         *     | receiver | `reservedBy` and `handoverDate`, and only from the handover date on (status `received` or `fulfilled`); before that the whole `reservation` field is absent |
+         *     | giver | every field (also the receiver who reserved their own wish) |
+         *     | receiver (another giver) | `reservedBy` and `handoverDate`, and only from the handover date on (status `received` or `fulfilled`); before that the whole `reservation` field is absent |
          *     | anyone else | `reservedBy` |
          */
         Reservation: {
@@ -1604,8 +1627,8 @@ export interface components {
         };
         /**
          * WishStatusCounts
-         * @description Number of wishes on the whole list per status, as the viewer sees the status: for the receiver a reserved
-         *     wish counts as `open` until its handover date. Independent of the `status` filter and of paging. A status
+         * @description Number of wishes on the whole list per status, as the viewer sees the status: for the receiver a wish
+         *     another giver reserved counts as `open` until its handover date. Independent of the `status` filter and of paging. A status
          *     that may be added later is added here as a key too; clients must ignore keys they do not know.
          */
         WishStatusCounts: {
@@ -2668,8 +2691,8 @@ export interface components {
         PersonId: string;
         /**
          * @description Only wishes with one of these statuses, comma-separated (`?status=open,reserved,received`). The filter
-         *     uses the status as the viewer sees it: the receiver gets no wishes for `reserved`, because they see those
-         *     as `open`. Left out = every status. An unknown value is a 400.
+         *     uses the status as the viewer sees it: for `reserved` the receiver only gets the wishes they reserved
+         *     themselves, because they see the others as `open`. Left out = every status. An unknown value is a 400.
          */
         WishStatusFilter: components["schemas"]["WishStatus"][];
         /** @description Order of the wishes. `-createdAt` = newest first. An unknown value is a 400. */
@@ -3313,8 +3336,8 @@ export interface operations {
             query?: {
                 /**
                  * @description Only wishes with one of these statuses, comma-separated (`?status=open,reserved,received`). The filter
-                 *     uses the status as the viewer sees it: the receiver gets no wishes for `reserved`, because they see those
-                 *     as `open`. Left out = every status. An unknown value is a 400.
+                 *     uses the status as the viewer sees it: for `reserved` the receiver only gets the wishes they reserved
+                 *     themselves, because they see the others as `open`. Left out = every status. An unknown value is a 400.
                  */
                 status?: components["parameters"]["WishStatusFilter"];
                 /** @description Order of the wishes. `-createdAt` = newest first. An unknown value is a 400. */
@@ -3624,11 +3647,13 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             /**
-             * @description - `wish-already-reserved`: another giver has reserved the wish.
-             *     - `wish-received`: the handover date of the viewer's own reservation has come.
+             * @description - `wish-already-reserved`: another giver has reserved the wish (never for the receiver).
+             *     - `wish-received`: the handover date of the viewer's own reservation has come, or for the receiver
+             *       the wish is `received`.
              *     - `wish-fulfilled`: the wish is fulfilled.
              *     - `gift-search-mismatch`: `giftSearchId` is a search for someone else, or handed over; or, when
-             *       changing one's own reservation, another search than the one it belongs to.
+             *       changing one's own reservation, another search than the one it belongs to; or the viewer is the
+             *       receiver.
              *     - `conflict`: the gift search changed while reserving; nothing is reserved.
              */
             409: {
@@ -4107,7 +4132,7 @@ export interface operations {
             /**
              * @description - `already-participant`: the person takes part already.
              *     - `gift-search-phase`: the search is handed over.
-             *     - `conflict`: the search has 20 participants.
+             *     - `too-many-participants`: the search has 20 participants.
              */
             409: {
                 headers: {
@@ -4176,7 +4201,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description `conflict`: the viewer is the last participant. */
+            /** @description `last-participant`: the viewer is the last participant. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4380,7 +4405,7 @@ export interface operations {
              * @description - `gift-search-phase`: the search is not in `choosing`.
              *     - `wish-not-available`: the wish is reserved elsewhere, received or deleted.
              *     - `already-on-shortlist`: the wish is on the shortlist already.
-             *     - `conflict`: the shortlist has 100 ideas.
+             *     - `shortlist-full`: the shortlist has 100 ideas.
              */
             409: {
                 headers: {
@@ -4676,7 +4701,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             /**
              * @description - `gift-search-phase`: the search is not in `buying` or `handing-over`.
-             *     - `conflict`: the idea is not part of the gift.
+             *     - `gift-idea-not-selected`: the idea is not part of the gift.
              */
             409: {
                 headers: {
