@@ -113,7 +113,8 @@ export function fakeSession(search: GiftSearch | null = giftSearch()) {
     reopenChoice: vi.fn().mockName('GiftSearchSession.reopenChoice').mockResolvedValue(true),
     purchase: vi.fn().mockName('GiftSearchSession.purchase').mockResolvedValue(true),
     cancelPurchase: vi.fn().mockName('GiftSearchSession.cancelPurchase').mockResolvedValue(true),
-    handOver: vi.fn().mockName('GiftSearchSession.handOver').mockResolvedValue(true)
+    handOver: vi.fn().mockName('GiftSearchSession.handOver').mockResolvedValue(true),
+    stop: vi.fn().mockName('GiftSearchSession.stop').mockResolvedValue(true)
   };
   return session as typeof session & Partial<GiftSearchSession>;
 }

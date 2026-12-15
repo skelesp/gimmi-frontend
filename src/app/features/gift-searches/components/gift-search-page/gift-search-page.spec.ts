@@ -14,6 +14,7 @@ import { GiftSearchSession } from '../../gift-search-session';
 import { daysUntilText } from '../../gift-search';
 import { fakeSession, giftSearch } from '../../gift-search.testing';
 import { InviteForm } from '../invite-form/invite-form';
+import { StopGiftSearch } from '../stop-gift-search/stop-gift-search';
 import { WishPanel } from '../wish-panel/wish-panel';
 import { GiftSearchPage } from './gift-search-page';
 
@@ -116,6 +117,17 @@ describe('GiftSearchPage', () => {
     expect(button('Uitnodigen')).toBeUndefined();
     expect(el().querySelector('gimmi-wish-list')).toBeNull();
     expect(el().querySelector('gimmi-shortlist')).toBeTruthy();
+  });
+
+  it('"Zoektocht stopzetten" opens the window with the session of the page; only for the owner (sc-3731)', async () => {
+    await show();
+    button('Zoektocht stopzetten')!.click();
+    expect(modals.open).toHaveBeenCalledWith(StopGiftSearch, expect.objectContaining({ injector: expect.anything() }));
+    expect(modals.open.mock.lastCall![1].injector.get(GiftSearchSession)).toBe(session);
+    const search = giftSearch();
+    session.searchFake.value.set({ ...search, viewer: { ...search.viewer, can: { ...search.viewer.can, delete: false } } });
+    await fixture.whenStable();
+    expect(button('Zoektocht stopzetten')).toBeUndefined();
   });
 
   it('"Uit de wenslijst" opens the wish list from below', async () => {

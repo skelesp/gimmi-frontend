@@ -18,6 +18,7 @@ import { GiftPurchases } from '../gift-purchases/gift-purchases';
 import { InviteForm } from '../invite-form/invite-form';
 import { PhaseSteps } from '../phase-steps/phase-steps';
 import { Shortlist } from '../shortlist/shortlist';
+import { StopGiftSearch } from '../stop-gift-search/stop-gift-search';
 import { WishList } from '../wish-list/wish-list';
 import { WishPanel } from '../wish-panel/wish-panel';
 
@@ -25,6 +26,7 @@ import { WishPanel } from '../wish-panel/wish-panel';
  * The page of one gift search (`/gifts/:giftSearchId`, sc-3644): who it is for, when and the budget, who searches along,
  * the phase, the shortlist and the wish list of the recipient. On a phone the wish list opens over the page; on desktop
  * it stands next to the shortlist. From buying on, the gift and who buys what take the place of the shortlist (sc-3652).
+ * The owner can stop the search at the bottom of the page (sc-3731).
  */
 @Component({
   selector: 'gimmi-gift-search-page',
@@ -96,5 +98,10 @@ export class GiftSearchPage {
 
   protected invite(): void {
     this.modals.open(InviteForm, { injector: this.injector });
+  }
+
+  /** "Zoektocht stopzetten" (sc-3731): only the owner, asks first. */
+  protected stop(): void {
+    this.modals.open(StopGiftSearch, { injector: this.injector });
   }
 }
