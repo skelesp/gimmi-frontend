@@ -1,12 +1,16 @@
 <div class="modal-header" style="color:#000000">
   <h3 class="modal-title" id="modal-title">
-    Reserveer {{wish.title}}
+    @if (forSelf()) { Koop je {{wish.title}} zelf? } @else { Reserveer {{wish.title}} }
   </h3>
   <button type="button" class="btn-close" aria-label="Sluiten" (click)="activeModal.dismiss('Cross click')"></button>
 </div>
 
 <form class="form" (submit)="saveReservation($event)" novalidate>
   <div class="modal-body" id="modal-body" style="color:#000000">
+    @if (forSelf()) {
+      <p class="self-note">Reserveer deze wens als je het cadeau zelf koopt of al hebt. Anderen zien dan dat de wens
+      gereserveerd is en kopen ze niet meer.</p>
+    }
     @if (searches().length > 0) {
       <section class="searches" aria-labelledby="searches-title">
         <h4 class="h6" id="searches-title">Je zoekt al een cadeau voor {{wish.receiver.firstName}}</h4>
@@ -34,13 +38,20 @@
       <h4 class="h6 mt-3">Of reserveer apart</h4>
     }
     <div class="mb-3">
-      <label for="handoverDate" class="form-control-label">Wanneer geef je het cadeau aan {{wish.receiver.firstName}}?</label>
-      <input type="date" class="form-control" id="handoverDate" ngbAutofocus [formField]="reservationForm.handoverDate">
-      <small id="handoverDateHelp" class="form-text text-muted">Je reservatie blijft onzichtbaar voor
-      {{wish.receiver.firstName}} tot na deze datum. Zo blijft het een verrassing!</small>
+      @if (forSelf()) {
+        <label for="handoverDate" class="form-control-label">Wanneer heb je het cadeau?</label>
+        <input type="date" class="form-control" id="handoverDate" ngbAutofocus [formField]="reservationForm.handoverDate">
+        <small id="handoverDateHelp" class="form-text text-muted">Vanaf deze datum vragen we je om te bevestigen dat je het
+        cadeau hebt.</small>
+      } @else {
+        <label for="handoverDate" class="form-control-label">Wanneer geef je het cadeau aan {{wish.receiver.firstName}}?</label>
+        <input type="date" class="form-control" id="handoverDate" ngbAutofocus [formField]="reservationForm.handoverDate">
+        <small id="handoverDateHelp" class="form-text text-muted">Je reservatie blijft onzichtbaar voor
+        {{wish.receiver.firstName}} tot na deze datum. Zo blijft het een verrassing!</small>
+      }
     </div>
     <div class="mb-3">
-      <label for="reservationReason" class="form-control-label">Voor welke gelegenheid wil je deze cadeau geven?</label>
+      <label for="reservationReason" class="form-control-label">Voor welke gelegenheid {{ forSelf() ? 'is dit cadeau' : 'wil je deze cadeau geven' }}?</label>
       <select class="form-control" id="reservationReason" [formField]="reservationForm.reason">
         <option value="" disabled hidden>Kies een reden</option>
         @for (option of reasonOptions; track option.value) {

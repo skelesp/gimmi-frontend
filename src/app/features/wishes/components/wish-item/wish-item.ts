@@ -63,13 +63,16 @@ export class WishItem implements OnInit {
       case 'open':
         return { CTAbutton: buttons.reserve, bannerConfig: !receiver && hasRole(this.wish, 'creator') ? banners.yourIdea : banners.noBanner };
       case 'reserved':
+        // Also the receiver who reserved their own wish: they buy it themselves (sc-3759).
         if (giver) return { CTAbutton: buttons.cancel, bannerConfig: banners.reservedByUser };
-        // The receiver must not know that something is reserved on their list.
+        // The receiver must not know that something is reserved on their list (the server says `open`).
         return receiver ? { CTAbutton: buttons.reserve, bannerConfig: banners.noBanner }
           : { CTAbutton: buttons.noButton, bannerConfig: banners.reserved };
       case 'received':
+        // The receiver confirms, also a gift they reserved themselves (sc-3759).
+        if (receiver) return { CTAbutton: buttons.feedback, bannerConfig: banners.received };
         if (giver) return { CTAbutton: buttons.noButton, bannerConfig: banners.givenByUser };
-        return { CTAbutton: receiver ? buttons.feedback : buttons.noButton, bannerConfig: banners.received };
+        return { CTAbutton: buttons.noButton, bannerConfig: banners.received };
       case 'fulfilled':
         return { CTAbutton: buttons.noButton, bannerConfig: giver ? banners.fulfilledByUser : banners.fulfilled };
     }

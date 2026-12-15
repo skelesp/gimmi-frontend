@@ -1,7 +1,7 @@
 import { Component, Input, ChangeDetectionStrategy, inject } from '@angular/core';
 import { NgbActiveModal } from '@ng-bootstrap/ng-bootstrap';
 import { Notifications } from 'src/app/core/notifications';
-import { Wish } from 'src/app/features/wishes/wish';
+import { Wish, hasRole } from 'src/app/features/wishes/wish';
 import { WishesData } from 'src/app/features/wishes/wishes-data';
 import { CursorPointer } from '../../../../../shared/directives/cursor-pointer';
 
@@ -19,6 +19,10 @@ export class ChangeWishReservation {
 
   @Input() wish: Wish;
 
+  /** A reservation on the viewer's own list: they buy it themselves (sc-3759). */
+  get forSelf(): boolean {
+    return hasRole(this.wish, 'receiver');
+  }
 
   cancelReservation () {
     this.wishService.deleteReservation(this.wish).subscribe(wish =>

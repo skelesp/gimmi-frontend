@@ -118,6 +118,32 @@ describe('WishReservation', () => {
         expect(activeModal.close).toHaveBeenCalled();
     });
 
+    describe('on your own list: you buy it yourself (sc-3759)', () => {
+        beforeEach(async () => {
+            fixture = TestBed.createComponent(WishReservation);
+            fixture.componentInstance.wish = apiWish({ id: 'w2', title: 'Lamp', price: null, links: [], receiver: ria, createdBy: ria,
+                viewer: { roles: ['receiver', 'creator'] } });
+            await fixture.whenStable();
+        });
+
+        it('says what reserving means here, without the surprise and without searches', () => {
+            expect(el().querySelector('.modal-title').textContent).toContain('Koop je Lamp zelf?');
+            expect(el().querySelector('.self-note').textContent).toContain('Anderen zien dan dat de wens');
+            expect(el().textContent).toContain('Wanneer heb je het cadeau?');
+            expect(el().textContent).not.toContain('Zo blijft het een verrassing');
+            const personId = giftSearches.forRecipient.mock.calls.at(-1)![0] as () => string | null;
+            expect(personId()).toBeNull();
+        });
+
+        it('reserving reports that others see the wish is taken', async () => {
+            wishService.addReservation.mockImplementation((w: Wish) => of(w));
+            await choose('Verjaardag');
+            button().click();
+            expect(wishService.addReservation).toHaveBeenCalledWith(fixture.componentInstance.wish, { handoverDate: new Date().toISOString().substring(0, 10), occasion: 'birthday' });
+            expect(notifications.showNotification).toHaveBeenCalledWith('Lamp is gereserveerd. Anderen zien dat iemand dit cadeau al koopt.', 'success', 'Gereserveerd');
+        });
+    });
+
     it('cancelling and the cross: nothing reserved', () => {
         el().querySelector<HTMLButtonElement>('.modal-footer .btn-outline-danger').click();
         el().querySelector<HTMLButtonElement>('button.btn-close').click();

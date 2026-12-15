@@ -8,7 +8,7 @@ import type { ToastAction } from 'src/app/core/toaster';
 import { ApiProblem } from 'src/app/core/api/api-problem';
 import { ProblemNotifier } from 'src/app/core/api/problem-notifier';
 import type { Schema } from 'src/app/core/api/api-types';
-import { Wish } from '../../wish';
+import { Wish, hasRole } from '../../wish';
 import { WishesData } from '../../wishes-data';
 import { GiftSearchSummary, daysUntilText, dutchDay, isRunning, occasionLabel, occasionOptions, phaseLabel } from '../../../gift-searches/gift-search';
 import { GiftSearchesData } from '../../../gift-searches/gift-searches-data';
@@ -18,7 +18,8 @@ import { CursorPointer } from '../../../../shared/directives/cursor-pointer';
 /**
  * "Reserveer": a reservation with handover date and occasion (sc-1892), which is a search with one participant
  * (sc-3658). When the viewer already has a running search for the recipient, the wish can be reserved as part of that
- * gift instead, or, while the search is `choosing`, go on its shortlist first (sc-3739).
+ * gift instead, or, while the search is `choosing`, go on its shortlist first (sc-3739). On their own list the receiver
+ * reserves to say "I buy it myself" (sc-3759): no searches, and others see that the wish is taken.
  */
 @Component({
     selector: 'gimmi-wish-reservation',
@@ -37,11 +38,15 @@ export class WishReservation {
 
   private readonly receiverId = signal<string | null>(null);
   private current: Wish;
+  /** The viewer reserves a wish on their own list: they buy it themselves. */
+  protected readonly forSelf = signal(false);
 
-  /** Set by the opener after `open()`; the searches for the recipient load from it. */
+  /** Set by the opener after `open()`; the searches for the recipient load from it (not for your own list). */
   @Input() set wish(wish: Wish) {
     this.current = wish;
-    this.receiverId.set(wish?.receiver?.id ?? null);
+    const forSelf = !!wish && hasRole(wish, 'receiver');
+    this.forSelf.set(forSelf);
+    this.receiverId.set(forSelf ? null : wish?.receiver?.id ?? null);
   }
   get wish(): Wish {
     return this.current;
@@ -110,12 +115,11 @@ export class WishReservation {
     event.preventDefault();
     return submit(this.reservationForm, async () => {
       const { handoverDate, reason } = this.reservation();
+      const message = this.forSelf()
+        ? (title: string) => `${title} is gereserveerd. Anderen zien dat iemand dit cadeau al koopt.`
+        : (title: string) => `Wens ${title} is gereserveerd. U hoeft dit perfecte cadeau enkel nog te kopen en af te geven!`;
       this.wishService.addReservation(this.wish, { handoverDate, occasion: reason as Schema<'Occasion'> }).subscribe(wish =>
-        this.notificationService.showNotification(
-          `Wens ${wish.title} is gereserveerd. U hoeft dit perfecte cadeau enkel nog te kopen en af te geven!`,
-          'success',
-          'Gereserveerd'
-        ));
+        this.notificationService.showNotification(message(wish.title), 'success', 'Gereserveerd'));
       this.activeModal.close();
     });
   }
