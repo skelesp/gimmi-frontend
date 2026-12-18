@@ -305,9 +305,9 @@ test.describe('wish management and navigation', () => {
       await route.fulfill({ status: 202 });
     });
     await page.goto(`/users/forgotpassword?e=${encodeURIComponent(owner.email)}`);
-    await expect(input(page, 'Emailadres van uw account')).toHaveValue(owner.email);
+    await expect(input(page, 'Emailadres van je account')).toHaveValue(owner.email);
     await page.getByRole('button', { name: 'Vraag nieuw wachtwoord aan' }).click();
-    await expect(page.locator('ngb-alert')).toContainText('Uw paswoord reset werd aangevraagd');
+    await expect(page.locator('ngb-alert')).toContainText(`Als ${owner.email} bij een Gimmi-account hoort`);
     expect(body.email).toBe(owner.email);
     await context.close();
   });
