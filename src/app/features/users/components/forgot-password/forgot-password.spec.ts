@@ -1,5 +1,6 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
 import { ApiProblem } from 'src/app/core/api/api-problem';
@@ -9,7 +10,7 @@ import { Notifications } from 'src/app/core/notifications';
 import { PasswordReset } from '../../service/password-reset';
 import { ForgotPassword } from './forgot-password';
 
-// Forgotten password: requesting a link (sc-2004, sc-3286).
+// Forgotten password: requesting a link (sc-2004, sc-3286); a mail only for an address with an account (sc-3768).
 describe('ForgotPassword', () => {
     let fixture: ComponentFixture<ForgotPassword>;
     let passwordReset: { request: ReturnType<typeof vi.fn> };
@@ -30,6 +31,7 @@ describe('ForgotPassword', () => {
         TestBed.configureTestingModule({
             imports: [ForgotPassword],
             providers: [
+                provideRouter([]),
                 { provide: PasswordReset, useValue: passwordReset },
                 { provide: ProblemNotifier, useValue: problems },
                 { provide: Notifications, useValue: notifications }
@@ -37,6 +39,11 @@ describe('ForgotPassword', () => {
         });
         fixture = TestBed.createComponent(ForgotPassword);
         await fixture.whenStable();
+    });
+
+    it('says before sending that a mail only goes to an address with an account', () => {
+        expect(fixture.nativeElement.querySelector('#forgotPasswordHelp').textContent).toContain('alleen een mail als dit adres bij een Gimmi-account hoort');
+        expect(fixture.nativeElement.querySelector('ngb-alert')).toBeNull();
     });
 
     it('button only active with a valid email address', async () => {
@@ -52,7 +59,10 @@ describe('ForgotPassword', () => {
         await submitWith('ria@gimmi.be');
         expect(passwordReset.request).toHaveBeenCalledWith('ria@gimmi.be');
         expect(fixture.componentInstance.requestSent()).toBe(true);
-        expect(fixture.nativeElement.querySelector('ngb-alert').textContent).toContain('paswoord reset werd aangevraagd');
+        const alert: HTMLElement = fixture.nativeElement.querySelector('ngb-alert');
+        expect(alert.textContent).toContain('Als ria@gimmi.be bij een Gimmi-account hoort');
+        expect(alert.textContent).toContain('Kijk ook in je spam');
+        expect(alert.querySelector('a')?.getAttribute('href')).toBe('/users/register?e=ria@gimmi.be');
     });
 
     it('a problem from the API (too many attempts): a notice and no confirmation', async () => {

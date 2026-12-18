@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { email, form, required, submit } from '@angular/forms/signals';
+import { RouterLink } from '@angular/router';
 import { NgbAlert } from '@ng-bootstrap/ng-bootstrap';
 import { firstValueFrom } from 'rxjs';
 import { ApiProblem } from '../../../../core/api/api-problem';
@@ -13,7 +14,7 @@ import { PasswordReset } from '../../service/password-reset';
     templateUrl: './forgot-password.html',
     styleUrls: ['./forgot-password.css'],
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgbAlert, EmailField]
+    imports: [NgbAlert, EmailField, RouterLink]
 })
 export class ForgotPassword {
   private passwordReset = inject(PasswordReset);
@@ -27,13 +28,16 @@ export class ForgotPassword {
   });
 
   protected readonly successAlertClosed = signal(false);
-  readonly requestSent = signal(false);
+  /** The address of the last accepted request; the confirmation names it, since a mail only goes to an address with an account. */
+  readonly sentTo = signal<string | null>(null);
+  readonly requestSent = computed(() => this.sentTo() !== null);
 
   protected requestPasswordReset(event: Event): Promise<boolean> {
     event.preventDefault();
     return submit(this.forgotPasswordForm, async () => {
+      const address = this.details().email;
       try {
-        await firstValueFrom(this.passwordReset.request(this.details().email));
+        await firstValueFrom(this.passwordReset.request(address));
       } catch (error) {
         if (error instanceof ApiProblem) {
           this.problems.show(error);
@@ -44,7 +48,7 @@ export class ForgotPassword {
         return;
       }
       this.successAlertClosed.set(false);
-      this.requestSent.set(true);
+      this.sentTo.set(address);
     });
   }
 }
