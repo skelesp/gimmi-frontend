@@ -1,4 +1,4 @@
-import { Service, computed, inject, signal } from '@angular/core';
+import { Service, WritableSignal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { defaultIfEmpty, map } from 'rxjs/operators';
 import { ApiProblem } from '../../core/api/api-problem';
@@ -17,6 +17,14 @@ const staleCodes = new Set([
   'conflict', 'precondition-failed', 'wish-not-available', 'already-on-shortlist', 'gift-search-phase', 'not-found',
   'nothing-selected', 'gift-idea-locked'
 ]);
+
+/** What the session needs of a resource to change it locally or read it again. */
+interface Readable<T> {
+  value: WritableSignal<T | undefined>;
+  hasValue(): boolean;
+  isLoading(): boolean;
+  reload(): boolean;
+}
 
 /** The order of the server: most thumbs up minus down first, then in the order of adding. */
 export function sortIdeas(ideas: GiftIdea[]): GiftIdea[] {
@@ -70,6 +78,24 @@ export class GiftSearchSession {
   readonly added = signal(0);
   readonly busy = signal(false);
 
+  /**
+   * Resources to read again as soon as their load is done (sc-3728). A load that runs during a write may have been
+   * answered before it; and `reload()` does nothing while a resource loads.
+   */
+  private readonly stale = signal<ReadonlySet<Readable<unknown>>>(new Set());
+
+  constructor() {
+    effect(() => {
+      const stale = [...this.stale()];
+      const settled = stale.filter(resource => !resource.isLoading());
+      if (settled.length === 0) return;
+      untracked(() => {
+        this.stale.set(new Set(stale.filter(resource => !settled.includes(resource))));
+        for (const resource of settled) resource.reload();
+      });
+    });
+  }
+
   private items(resource: { hasValue(): boolean; value(): Schema<'GiftSearchWishPage'> | undefined }): Wish[] {
     return resource.hasValue() ? resource.value()?.items ?? [] : [];
   }
@@ -107,7 +133,7 @@ export class GiftSearchSession {
   async hide(wish: Wish): Promise<boolean> {
     if (!(await this.done(this.data.hideWish(this.requireId(), wish.id)))) return false;
     this.removeWish(this.toReviewResource, wish.id);
-    this.hiddenResource.value.update(page => page && { ...page, items: [...page.items, wish] });
+    this.change(this.hiddenResource, page => ({ ...page, items: [...page.items, wish] }));
     this.lastStep.set({ kind: 'hidden', wish });
     return true;
   }
@@ -116,7 +142,7 @@ export class GiftSearchSession {
   async unhide(wish: Wish): Promise<boolean> {
     if (!(await this.done(this.data.unhideWish(this.requireId(), wish.id)))) return false;
     this.removeWish(this.hiddenResource, wish.id);
-    this.toReviewResource.reload();
+    this.refresh(this.toReviewResource);
     return true;
   }
 
@@ -132,7 +158,7 @@ export class GiftSearchSession {
   async removeIdea(idea: GiftIdea): Promise<boolean> {
     if (!(await this.done(this.data.removeIdea(this.requireId(), idea.id)))) return false;
     this.setIdeas(ideas => ideas.filter(other => other.id !== idea.id));
-    if (idea.kind === 'wish') this.toReviewResource.reload();
+    if (idea.kind === 'wish') this.refresh(this.toReviewResource);
     return true;
   }
 
@@ -147,7 +173,7 @@ export class GiftSearchSession {
   /** A thumb: the same thumb again withdraws the vote, the other one changes it. */
   async vote(idea: GiftIdea, value: 1 | -1): Promise<void> {
     if (idea.ownVote === value) {
-      if (await this.done(this.data.withdrawVote(this.requireId(), idea.id))) this.ideasResource.reload();
+      if (await this.done(this.data.withdrawVote(this.requireId(), idea.id))) this.refresh(this.ideasResource);
       return;
     }
     const updated = await this.run(this.data.vote(this.requireId(), idea.id, value));
@@ -159,7 +185,7 @@ export class GiftSearchSession {
     const updated = await this.run(this.data.select(this.requireId(), idea.id, selected));
     if (!updated) return false;
     this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
-    this.searchResource.reload();
+    this.refresh(this.searchResource);
     return true;
   }
 
@@ -178,7 +204,7 @@ export class GiftSearchSession {
     const search = await this.run(this.data.choose(this.requireId()));
     if (!search) return false;
     this.searchResource.value.set(search);
-    this.ideasResource.reload();
+    this.refresh(this.ideasResource);
     return true;
   }
 
@@ -194,7 +220,7 @@ export class GiftSearchSession {
     const updated = await this.run(this.data.purchase(this.requireId(), idea.id, bought));
     if (!updated) return false;
     this.setIdeas(ideas => ideas.map(other => other.id === updated.id ? updated : other));
-    this.searchResource.reload();
+    this.refresh(this.searchResource);
     return true;
   }
 
@@ -202,7 +228,7 @@ export class GiftSearchSession {
   async cancelPurchase(idea: GiftIdea): Promise<boolean> {
     if (!(await this.done(this.data.cancelPurchase(this.requireId(), idea.id)))) return false;
     this.setIdeas(ideas => ideas.map(other => other.id === idea.id ? { ...other, purchase: null } : other));
-    this.searchResource.reload();
+    this.refresh(this.searchResource);
     return true;
   }
 
@@ -217,7 +243,7 @@ export class GiftSearchSession {
   /** Adds someone who searches along; the search is read again for the new participant. */
   async invite(who: { personId: string } | { email: string }): Promise<boolean> {
     if (!(await this.run(this.data.invite(this.requireId(), who)))) return false;
-    this.searchResource.reload();
+    this.refresh(this.searchResource);
     return true;
   }
 
@@ -243,16 +269,37 @@ export class GiftSearchSession {
   /** Reads the search, the shortlist and the wishes again. */
   reloadAll(): void {
     for (const resource of [this.searchResource, this.ideasResource, this.toReviewResource, this.hiddenResource, this.reservedResource]) {
-      resource.reload();
+      this.refresh(resource);
     }
   }
 
   private setIdeas(change: (ideas: GiftIdea[]) => GiftIdea[]): void {
-    this.ideasResource.value.update(page => page && { ...page, items: sortIdeas(change(page.items)) });
+    this.change(this.ideasResource, page => ({ ...page, items: sortIdeas(change(page.items)) }));
   }
 
   private removeWish(resource: typeof this.toReviewResource, wishId: string): void {
-    resource.value.update(page => page && { ...page, items: page.items.filter(wish => wish.id !== wishId) });
+    this.change(resource, page => ({ ...page, items: page.items.filter(wish => wish.id !== wishId) }));
+  }
+
+  /**
+   * Shows a write at once, but only on a resource that is done loading and has a value (sc-3728): a value set during a
+   * load aborts that load, and a resource in error has no value to change. Otherwise the resource is read again.
+   */
+  private change<T>(resource: Readable<T>, change: (value: T) => T): void {
+    if (resource.isLoading() || !resource.hasValue()) {
+      this.refresh(resource);
+      return;
+    }
+    resource.value.set(change(resource.value()!));
+  }
+
+  /** Reads a resource again; one that is loading is read again once that load is done. */
+  private refresh(resource: Readable<unknown>): void {
+    if (!resource.isLoading()) {
+      resource.reload();
+      return;
+    }
+    this.stale.update(stale => new Set(stale).add(resource));
   }
 
   private requireId(): string {

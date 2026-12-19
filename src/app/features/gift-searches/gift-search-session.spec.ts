@@ -1,3 +1,4 @@
+import { resource as angularResource } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, of, throwError } from 'rxjs';
 
@@ -411,9 +412,136 @@ describe('GiftSearchSession', () => {
     });
   });
 
+  describe('a write while a list loads (sc-3728)', () => {
+    it('the first load of "Niet nu" still runs: adding to the shortlist leaves it alone, it is read again when done', async () => {
+      wishes.hidden.value.set(undefined);
+      wishes.hidden.loading.set(true);
+      data.addWish.mockReturnValue(of(giftIdea({ wishId: 'w1' })));
+      expect(await session.addWish(shoes)).toBe(true);
+      expect(session.toReview()).toEqual([coat]);
+      TestBed.tick();
+      expect(wishes.hidden.reload).not.toHaveBeenCalled();
+
+      wishes.hidden.value.set({ items: [], nextCursor: null });
+      wishes.hidden.loading.set(false);
+      TestBed.tick();
+      expect(wishes.hidden.reload).toHaveBeenCalledTimes(1);
+      TestBed.tick();
+      expect(wishes.hidden.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('hide while "Niet nu" reloads: the answer of that load is not thrown away, and it is read again after it', async () => {
+      wishes.hidden.loading.set(true);
+      expect(await session.hide(shoes)).toBe(true);
+      expect(session.toReview()).toEqual([coat]);
+      expect(session.hidden()).toEqual([]);
+
+      wishes.hidden.loading.set(false);
+      TestBed.tick();
+      expect(wishes.hidden.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('hide while "Niet nu" failed to load: read again at once, no error', async () => {
+      wishes.hidden.value.set(undefined);
+      expect(await session.hide(shoes)).toBe(true);
+      expect(wishes.hidden.reload).toHaveBeenCalledTimes(1);
+      expect(session.lastStep()).toEqual({ kind: 'hidden', wish: shoes });
+    });
+
+    it('a reload asked for during a load waits for it, instead of being dropped', async () => {
+      wishes['to-review'].loading.set(true);
+      expect(await session.removeIdea(giftIdea({ wishId: 'w1' }))).toBe(true);
+      TestBed.tick();
+      expect(wishes['to-review'].reload).not.toHaveBeenCalled();
+
+      wishes['to-review'].loading.set(false);
+      TestBed.tick();
+      expect(wishes['to-review'].reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('several lists: each is read again when its own load is done', async () => {
+      ideas.loading.set(true);
+      search.loading.set(true);
+      data.select.mockReturnValue(of(giftIdea({ selected: true })));
+      expect(await session.select(giftIdea(), true)).toBe(true);
+
+      search.loading.set(false);
+      TestBed.tick();
+      expect(search.reload).toHaveBeenCalledTimes(1);
+      expect(ideas.reload).not.toHaveBeenCalled();
+
+      ideas.loading.set(false);
+      TestBed.tick();
+      expect(ideas.reload).toHaveBeenCalledTimes(1);
+      expect(search.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('a write without an id is a programming error', async () => {
     session.id.set(null);
     await expect(session.addWish(shoes)).rejects.toThrow('No gift search');
+  });
+});
+
+// With a real Angular resource (sc-3728): a value set while it loads aborts that load and leaves the list empty.
+describe('GiftSearchSession with a real resource', () => {
+  it('adding to the shortlist while "Niet nu" loads does not abort that load; hiding afterwards counts', async () => {
+    const shoes = apiWish({ id: 'w1', title: 'Wandelschoenen' });
+    const coat = apiWish({ id: 'w2', title: 'Regenjas' });
+    const page = <T>(items: T[]): Page<T> => ({ items, nextCursor: null });
+    // Every load of "Niet nu" waits until the test answers it.
+    const hiddenLoads: { answer: (page: Page<Wish>) => void; answered: boolean; aborted: boolean }[] = [];
+    const hidden = (abortSignal: AbortSignal) => new Promise<Page<Wish>>(resolve => {
+      // Only an abort before the answer counts: Angular also aborts a finished load when it starts the next one.
+      const load = { answer: (page: Page<Wish>) => { load.answered = true; resolve(page); }, answered: false, aborted: false };
+      abortSignal.addEventListener('abort', () => load.aborted = !load.answered);
+      hiddenLoads.push(load);
+    });
+    const real = <T>(loader: (abortSignal: AbortSignal) => Promise<T>) =>
+      angularResource({ params: () => 'gs1', loader: ({ abortSignal }) => loader(abortSignal) });
+    const loaded = <T>(value: T) => real(async () => value);
+    const data = {
+      search: () => loaded(giftSearch()),
+      ideas: () => loaded(page<GiftIdea>([])),
+      wishes: (_id: unknown, filter: string) =>
+        filter === 'to-review' ? loaded(page([shoes, coat])) : filter === 'hidden' ? real(hidden) : loaded(page<Wish>([])),
+      addWish: () => of(giftIdea({ wishId: 'w1' })),
+      hideWish: () => of(undefined)
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        GiftSearchSession,
+        { provide: GiftSearchesData, useValue: data },
+        { provide: Notifications, useValue: { showNotification: vi.fn() } },
+        { provide: ProblemNotifier, useValue: { show: vi.fn() } }
+      ]
+    });
+    const session = TestBed.inject(GiftSearchSession);
+    session.id.set('gs1');
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(session.toReview()).toEqual([shoes, coat]);
+      expect(hiddenLoads).toHaveLength(1);
+    });
+
+    // As in smoke run 48428930092: the shortlist answers before "Niet nu" is loaded.
+    expect(await session.addWish(shoes)).toBe(true);
+    expect(session.toReview()).toEqual([coat]);
+    hiddenLoads[0].answer(page([]));
+    // That load was not aborted; it is read once more, as it may have been answered before the write.
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(hiddenLoads).toHaveLength(2);
+    });
+    expect(hiddenLoads[0].aborted).toBe(false);
+    hiddenLoads[1].answer(page([]));
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(session.wishesLoading()).toBe(false);
+    });
+
+    expect(await session.hide(coat)).toBe(true);
+    expect(session.hidden()).toEqual([coat]);
   });
 });
 
