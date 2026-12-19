@@ -144,6 +144,16 @@ export class GiftSearchesData {
     return this.api.delete('/gift-searches/{giftSearchId}/ideas/{ideaId}/purchase', { path: { giftSearchId, ideaId } });
   }
 
+  /** Follow the search (sc-3787): the viewer gets its mails, such as the reminder 5 days before the handover. */
+  follow(giftSearchId: string): Observable<void> {
+    return this.api.put('/gift-searches/{giftSearchId}/following', { path: { giftSearchId } });
+  }
+
+  /** Stop following: no more mails of the search; the viewer still takes part. */
+  unfollow(giftSearchId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/following', { path: { giftSearchId } });
+  }
+
   /** "Het cadeau is afgegeven": the wishes of the gift become received. */
   handOver(giftSearchId: string): Observable<GiftSearch> {
     return this.api.put('/gift-searches/{giftSearchId}/handover', { path: { giftSearchId } });

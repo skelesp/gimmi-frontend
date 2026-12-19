@@ -769,6 +769,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/gift-searches/{giftSearchId}/following": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Follow a gift search
+         * @description The viewer follows the search and gets its mails, such as the reminder 5 days before the handover day
+         *     (sc-3663). The creator follows from the start; anyone else chooses (`viewer.following` is `null` until then).
+         *     Idempotent. Also after the handover. No body.
+         */
+        put: operations["followGiftSearch"];
+        post?: never;
+        /**
+         * Stop following a gift search
+         * @description The viewer no longer follows the search and gets none of its mails (`viewer.following` becomes `false`, so the
+         *     client does not ask again). They still take part. Idempotent.
+         */
+        delete: operations["unfollowGiftSearch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gift-searches/{giftSearchId}/wishes": {
         parameters: {
             query?: never;
@@ -1032,8 +1065,8 @@ export interface paths {
         /**
          * The gift is handed over
          * @description "Het cadeau is afgegeven": the search goes to `handed-over` and its wishes become `received` (the
-         *     handover date of their reservations becomes today, if it was later). The evaluation mail follows after
-         *     a week (sc-2668). Only in `handing-over` (`viewer.can.handOver`). Idempotent once handed over. No body.
+         *     handover date of their reservations becomes today, if it was later). A week after the handover day the
+         *     recipient gets a mail with a link to give feedback (sc-3663). Only in `handing-over` (`viewer.can.handOver`). Idempotent once handed over. No body.
          */
         put: operations["confirmHandover"];
         post?: never;
@@ -2121,6 +2154,11 @@ export interface components {
             participantId: string;
             /** @enum {string} */
             role: "owner" | "member";
+            /**
+             * @description Whether the viewer follows the search and gets its mails (sc-3663): `PUT …/following` and `DELETE …/following`.
+             *     The creator follows from the start; `null` for a participant who has not chosen yet (the client asks them).
+             */
+            following: boolean | null;
             can: {
                 /** @description `PATCH /gift-searches/{giftSearchId}`: every participant, until `handed-over`. */
                 update: boolean;
@@ -4215,6 +4253,78 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             /** @description `last-participant`: the viewer is the last participant. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    followGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer follows the search (`viewer.following` is `true`). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `conflict`: the search changed at the same moment; retry. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unfollowGiftSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Id of the gift search. A value that is not a valid id is a 400. A search the viewer does not take part in
+                 *     is a 404, also for the receiver: the answer never tells that a search exists.
+                 */
+                giftSearchId: components["parameters"]["GiftSearchId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The viewer does not follow the search. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `conflict`: the search changed at the same moment; retry. */
             409: {
                 headers: {
                     [name: string]: unknown;

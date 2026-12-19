@@ -66,8 +66,25 @@
             <fa-icon [icon]="icons.invite"></fa-icon> Uitnodigen
           </button>
         }
+        @if (search.viewer.following === true) {
+          <button type="button" class="btn btn-link btn-sm" (click)="follow(false)">
+            <fa-icon [icon]="icons.unfollow"></fa-icon> Niet meer volgen
+          </button>
+        } @else if (search.viewer.following === false) {
+          <button type="button" class="btn btn-link btn-sm" (click)="follow(true)">
+            <fa-icon [icon]="icons.follow"></fa-icon> Volgen
+          </button>
+        }
       </div>
     </section>
+
+    @if (search.viewer.following === null) {
+      <ngb-alert type="info" [dismissible]="false" class="follow-question">
+        <p class="mb-2"><fa-icon [icon]="icons.follow"></fa-icon> Wil je deze zoektocht volgen? Dan krijg je vijf dagen voor de afgifte een herinnering.</p>
+        <button type="button" class="btn btn-primary btn-sm me-2" (click)="follow(true)">Volgen</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="follow(false)">Nee, bedankt</button>
+      </ngb-alert>
+    }
 
     <gimmi-phase-steps [phase]="search.phase" />
 

@@ -176,6 +176,31 @@ describe('GiftSearchPage', () => {
     expect(el().querySelector('gimmi-shortlist')).toBeTruthy();
   });
 
+  it('following: "Niet meer volgen"; not following: "Volgen"; no question (sc-3787)', async () => {
+    await show();
+    expect(el().querySelector('.follow-question')).toBeNull();
+    button('Niet meer volgen')!.click();
+    expect(session.setFollowing).toHaveBeenCalledWith(false);
+
+    session.searchFake.value.set(giftSearch({ viewer: { ...giftSearch().viewer, following: false } }));
+    await fixture.whenStable();
+    expect(button('Niet meer volgen')).toBeUndefined();
+    button('Volgen')!.click();
+    expect(session.setFollowing).toHaveBeenCalledWith(true);
+  });
+
+  it('not chosen yet: the question, with "Volgen" and "Nee, bedankt", and no button in the row (sc-3787)', async () => {
+    session.searchFake.value.set(giftSearch({ viewer: { ...giftSearch().viewer, role: 'member', following: null } }));
+    await show();
+    expect(text('.follow-question')).toContain('Wil je deze zoektocht volgen? Dan krijg je vijf dagen voor de afgifte een herinnering.');
+    const row = Array.from(el().querySelectorAll('.participant-actions button')).map(b => b.textContent.trim());
+    expect(row.filter(label => /volgen/i.test(label))).toEqual([]);
+    el().querySelector<HTMLButtonElement>('.follow-question .btn-primary')!.click();
+    expect(session.setFollowing).toHaveBeenCalledWith(true);
+    button('Nee, bedankt')!.click();
+    expect(session.setFollowing).toHaveBeenCalledWith(false);
+  });
+
   it('"Zoektocht stopzetten" opens the window with the session of the page; only for the owner (sc-3731)', async () => {
     await show();
     button('Zoektocht stopzetten')!.click();

@@ -218,6 +218,13 @@ describe('GiftSearchesData', () => {
     expect(done).toBe(true);
   });
 
+  it('follow and unfollow: PUT and DELETE /following (sc-3787)', () => {
+    data.follow('gs1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/following').request.method).toBe('PUT');
+    data.unfollow('gs1').subscribe();
+    expect(http.expectOne(environment.apiV2Url + 'gift-searches/gs1/following').request.method).toBe('DELETE');
+  });
+
   it('handOver: PUT /handover', () => {
     data.handOver('gs1').subscribe();
     const put = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/handover');

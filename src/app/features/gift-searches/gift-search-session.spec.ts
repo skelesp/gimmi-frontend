@@ -66,7 +66,9 @@ describe('GiftSearchSession', () => {
       handOver: vi.fn().mockName('handOver'),
       delete: vi.fn().mockName('delete').mockReturnValue(of(undefined)),
       update: vi.fn().mockName('update'),
-      removeParticipant: vi.fn().mockName('removeParticipant').mockReturnValue(of(undefined))
+      removeParticipant: vi.fn().mockName('removeParticipant').mockReturnValue(of(undefined)),
+      follow: vi.fn().mockName('follow'),
+      unfollow: vi.fn().mockName('unfollow')
     };
     notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
@@ -226,6 +228,27 @@ describe('GiftSearchSession', () => {
     data.update.mockReturnValue(throwError(() => problem('validation', 400)));
     expect(await session.setGroupChat(null)).toBe(false);
     expect(session.search()).toEqual(giftSearch());
+  });
+
+  it('setFollowing: shows the choice at once; following says what it brings (sc-3787)', async () => {
+    data.follow.mockReturnValue(of(undefined));
+    data.unfollow.mockReturnValue(of(undefined));
+    expect(await session.setFollowing(false)).toBe(true);
+    expect(data.unfollow).toHaveBeenCalledWith('gs1');
+    expect(session.search()!.viewer.following).toBe(false);
+    expect(notifications.showNotification).not.toHaveBeenCalled();
+
+    expect(await session.setFollowing(true)).toBe(true);
+    expect(data.follow).toHaveBeenCalledWith('gs1');
+    expect(session.search()!.viewer.following).toBe(true);
+    expect(notifications.showNotification).toHaveBeenCalledWith('Je volgt deze zoektocht: vijf dagen voor de afgifte krijg je een herinnering.', 'success');
+    expect(search.reload).not.toHaveBeenCalled();
+  });
+
+  it('setFollowing that fails: false, the search stays as it was', async () => {
+    data.follow.mockReturnValue(throwError(() => problem('not-found', 404)));
+    expect(await session.setFollowing(true)).toBe(false);
+    expect(session.search()!.viewer.following).toBe(true);
   });
 
   it('a conflict: everything is read again, with a warning that someone else changed the search', async () => {
