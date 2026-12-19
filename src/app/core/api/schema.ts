@@ -180,9 +180,10 @@ export interface paths {
         /**
          * Forgot your password
          * @description Sends a reset link to the address if it has an account: `<site>/users/resetpassword/<resetToken>`, valid
-         *     1 hour. Always 202, also for an unknown address: the answer does not tell whether someone has an
-         *     account. The link always points to Gimmi's own site; the client cannot choose (in v1 it sent an
-         *     origin).
+         *     1 hour. An address without an account gets a neutral mail instead, saying that there is no account,
+         *     with a link to register (`<site>/users/register?e=<address>`); at most one such mail per address a day
+         *     (since 2.4.1). Always 202: the answer does not tell whether someone has an account, only the mailbox
+         *     does. The links always point to Gimmi's own site; the client cannot choose (in v1 it sent an origin).
          *
          *     Also the way for someone who only had Facebook to set a first password. Requesting again sends a new
          *     link; the previous one stops working. Rate limited per IP address and per e-mail address (429).
@@ -3037,7 +3038,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted; if the address has an account, a mail is on its way. No body. */
+            /** @description Accepted; a mail is on its way (a reset link, or the notice that there is no account). No body. */
             202: {
                 headers: {
                     [name: string]: unknown;
