@@ -3,8 +3,9 @@ import { provideRouter } from '@angular/router';
 import { NO_ERRORS_SCHEMA, Signal, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { GiftFeedback } from '../../gift-feedback/gift-feedback';
+import { BehaviorSubject, of } from 'rxjs';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 
 import { ImagesData } from 'src/app/features/images/images-data';
@@ -35,6 +36,7 @@ describe('WishPage', () => {
     let selectedWish: WritableSignal<Wish | null>;
     let loading: WritableSignal<boolean>;
     let wishService: { selectedWish: Signal<Wish | null>; selectedLoading: Signal<boolean>; select: Mock };
+    let queryParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
     function makeWish(options: {
         status?: WishStatus;
@@ -67,6 +69,7 @@ describe('WishPage', () => {
     }
 
     beforeEach(async () => {
+        queryParams = new BehaviorSubject(convertToParamMap({}));
         selectedWish = signal<Wish | null>(null);
         loading = signal(false);
         wishService = { selectedWish: selectedWish.asReadonly(), selectedLoading: loading.asReadonly(), select: vi.fn() };
@@ -82,7 +85,7 @@ describe('WishPage', () => {
         { provide: Notifications, useValue: {} },
         { provide: AuthStore, useValue: fakeAuthStore() },
         { provide: ImagesData, useValue: {} },
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ wishId: 'w1' })) } }
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ wishId: 'w1' })), queryParamMap: queryParams } }
     ],
     schemas: [NO_ERRORS_SCHEMA]
 }).compileComponents();
@@ -148,6 +151,53 @@ describe('WishPage', () => {
         expect(component.wishActionItems.map(a => a.text)).toEqual(['Aanpassen', 'Verwijderen']);
         expect(fixture.debugElement.query(el => el.name === 'gimmi-action-list').nativeElement.actionListItems)
             .toBe(component.wishActionItems);
+    });
+
+    describe('?feedback=1, the link in the mail "Tevreden met je cadeau?" (sc-3791)', () => {
+        const received = () => makeWish({ viewer: 'ria', status: 'received', reservedBy: rob });
+
+        beforeEach(() => {
+            queryParams.next(convertToParamMap({ feedback: '1' }));
+        });
+
+        function feedbackWindows(): number {
+            const open = TestBed.inject(NgbModal).open as Mock;
+            return open.mock.calls.filter(([content]) => content === GiftFeedback).length;
+        }
+
+        it('the recipient of a received wish: the feedback window opens once, and the url loses ?feedback', async () => {
+            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+            (TestBed.inject(NgbModal).open as Mock).mockReturnValue({ componentInstance: {}, result: new Promise(() => undefined) });
+            await show(received());
+            expect(feedbackWindows()).toBe(1);
+            expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { feedback: null }, replaceUrl: true }));
+
+            selectedWish.set({ ...received(), title: 'Fiets (bijgewerkt)' });
+            await fixture.whenStable();
+            expect(feedbackWindows()).toBe(1);
+        });
+
+        it('someone else, or a wish with feedback already: just the page', async () => {
+            vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+            await show(makeWish({ viewer: 'rob', status: 'received', reservedBy: rob }));
+            expect(feedbackWindows()).toBe(0);
+        });
+
+        it('waits for the wish of the route', async () => {
+            vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+            (TestBed.inject(NgbModal).open as Mock).mockReturnValue({ componentInstance: {}, result: new Promise(() => undefined) });
+            await show({ ...received(), id: 'other' });
+            expect(feedbackWindows()).toBe(0);
+            selectedWish.set(received());
+            await fixture.whenStable();
+            expect(feedbackWindows()).toBe(1);
+        });
+
+        it('without ?feedback: no window', async () => {
+            queryParams.next(convertToParamMap({}));
+            await show(received());
+            expect(feedbackWindows()).toBe(0);
+        });
     });
 
     it('requests the wish from the route', async () => {
