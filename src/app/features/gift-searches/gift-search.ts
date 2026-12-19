@@ -106,6 +106,11 @@ export interface GiftSearchDraft {
   participants: ({ personId: string } | { email: string })[];
 }
 
+/** Cents as an amount to edit in a field: 20000 → "200", 14950 → "149,50". */
+export function centsToEuros(cents: number): string {
+  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace('.', ',');
+}
+
 /** Euros as typed in a field ("12", "12,5", "12.50") to cents; `null` for an empty field or text that is no amount. */
 export function eurosToCents(text: string): number | null {
   const trimmed = text.trim();

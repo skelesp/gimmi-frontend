@@ -3,8 +3,8 @@ import { addWish, clearGiftSearches, clearWishes, smokeAccounts } from './helper
 import { Account, login, newUserPage, wishCard } from './helpers/flows';
 
 // Gift searches (epic 1401): starting one from someone else's list (sc-3639), the recipient sees nothing of it, and the
-// shortlist (sc-3644), choosing and buying (sc-3652), and stopping it (sc-3731). No participants and no recipient without an account, so no mail
-// goes out. Voting needs two participants and is covered by the unit tests; so is "Het cadeau is afgegeven", because a
+// shortlist (sc-3644), choosing and buying (sc-3652), changing it (sc-3771) and stopping it (sc-3731). No participants and no recipient without an account, so no mail
+// goes out. Voting needs two participants and is covered by the unit tests, like removing a participant (sc-3771); so is "Het cadeau is afgegeven", because a
 // search that is handed over can no longer be deleted. The fixed smoke accounts (sc-3283); afterAll removes the search and
 // the wishes again (also `npm run e2e:cleanup`).
 
@@ -217,10 +217,22 @@ test.describe('gift searches', () => {
     await context.close();
   });
 
-  test('the owner stops the search: gone from the planner, the wishes are open again (sc-3731)', async ({ browser }) => {
+  test('the owner changes the search, then stops it: gone from the planner, the wishes are open again (sc-3771, sc-3731)', async ({ browser }) => {
     const { context, page } = await newUserPage(browser);
     await login(page, giver);
     await page.goto(searchUrl);
+
+    // "Wijzigen" (sc-3771): another occasion and budget, at once in the head of the page.
+    await page.getByRole('button', { name: 'Wijzigen' }).click();
+    const edit = page.getByRole('dialog');
+    await expect(edit.getByLabel('Totaal budget')).toHaveValue('50');
+    await edit.getByLabel('Gelegenheid').selectOption({ label: 'Kerstmis' });
+    await edit.getByLabel('Totaal budget').fill('75');
+    await edit.getByRole('button', { name: 'Bewaar' }).click();
+    await expect(edit).toBeHidden();
+    await expect(page.getByText('De zoektocht is aangepast.')).toBeVisible();
+    await expect(page.locator('h1')).toHaveText(`Kerstmis · ${owner.firstName} ${owner.lastName}`);
+    await expect(page.locator('.head')).toContainText(/budget €\s?75/);
 
     // Choose again, so the wishes of the gift are reserved in the name of the search.
     const shortlist = page.locator('gimmi-shortlist');

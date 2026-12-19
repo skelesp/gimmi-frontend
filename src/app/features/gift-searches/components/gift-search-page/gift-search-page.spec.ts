@@ -17,6 +17,8 @@ import { GroupChatForm } from '../group-chat-form/group-chat-form';
 import { InviteForm } from '../invite-form/invite-form';
 import { StopGiftSearch } from '../stop-gift-search/stop-gift-search';
 import { WishPanel } from '../wish-panel/wish-panel';
+import { EditGiftSearch } from '../edit-gift-search/edit-gift-search';
+import { ParticipantsDialog } from '../participants-dialog/participants-dialog';
 import { GiftSearchPage } from './gift-search-page';
 
 // The page of a gift search (sc-3639, with the shortlist of sc-3644).
@@ -109,6 +111,30 @@ describe('GiftSearchPage', () => {
     expect(modals.open).toHaveBeenCalledWith(InviteForm, expect.objectContaining({ injector: expect.anything() }));
     const injector = modals.open.mock.lastCall![1].injector;
     expect(injector.get(GiftSearchSession)).toBe(session);
+  });
+
+  it('"Wijzigen" opens the window with the session of the page; not without the right to change (sc-3771)', async () => {
+    await show();
+    button('Wijzigen')!.click();
+    expect(modals.open).toHaveBeenCalledWith(EditGiftSearch, expect.objectContaining({ injector: expect.anything() }));
+    expect(modals.open.mock.lastCall![1].injector.get(GiftSearchSession)).toBe(session);
+    const search = giftSearch();
+    session.searchFake.value.set({ ...search, viewer: { ...search.viewer, can: { ...search.viewer.can, update: false } } });
+    await fixture.whenStable();
+    expect(button('Wijzigen')).toBeUndefined();
+  });
+
+  it('"Deelnemers" only with others in the search, and opens the list (sc-3771)', async () => {
+    await show();
+    expect(button('Deelnemers')).toBeUndefined();
+    const search = giftSearch();
+    session.searchFake.value.set({
+      ...search,
+      participants: [...search.participants, { id: 'pa2', person: { id: 'tom', firstName: 'Tom', lastName: 'Mee' }, status: 'joined', role: 'member', joinedAt: '2026-12-08T11:00:00Z' }]
+    });
+    await fixture.whenStable();
+    button('Deelnemers')!.click();
+    expect(modals.open).toHaveBeenCalledWith(ParticipantsDialog, expect.objectContaining({ injector: expect.anything() }));
   });
 
   it('no group chat yet: "Groep koppelen" opens the window with the session of the page, no link (sc-3668)', async () => {

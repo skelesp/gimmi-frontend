@@ -161,6 +161,13 @@ describe('GiftSearchesData', () => {
     request.flush({ id: 'pa2', person: null, email: 'tom@example.com', status: 'invited', role: 'member', joinedAt: null });
   });
 
+  it('removeParticipant: DELETE /participants/{participantId} (sc-3771)', () => {
+    data.removeParticipant('gs1', 'pa2').subscribe();
+    const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/participants/pa2');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('select: PATCH the idea with `selected` (merge-patch)', () => {
     data.select('gs1', 'gi1', true).subscribe();
     const request = http.expectOne(environment.apiV2Url + 'gift-searches/gs1/ideas/gi1');

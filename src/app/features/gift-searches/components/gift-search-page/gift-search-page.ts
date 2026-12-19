@@ -7,16 +7,18 @@ import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faChevronLeft, faComments, faPen, faUserPlus } from '@fortawesome/free-solid-svg-icons';
+import { faChevronLeft, faComments, faPen, faUserPlus, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { ApiProblem } from '../../../../core/api/api-problem';
 import { ProblemNotifier } from '../../../../core/api/problem-notifier';
 import { PageTitle } from '../../../../core/page-title';
 import { EurosPipe } from '../../../wishes/pipes/euros-pipe';
 import { daysUntilText, occasionLabel, participantInitials, participantName, recipientName } from '../../gift-search';
 import { GiftSearchSession } from '../../gift-search-session';
+import { EditGiftSearch } from '../edit-gift-search/edit-gift-search';
 import { GiftPurchases } from '../gift-purchases/gift-purchases';
 import { GroupChatForm } from '../group-chat-form/group-chat-form';
 import { InviteForm } from '../invite-form/invite-form';
+import { ParticipantsDialog } from '../participants-dialog/participants-dialog';
 import { PhaseSteps } from '../phase-steps/phase-steps';
 import { Shortlist } from '../shortlist/shortlist';
 import { StopGiftSearch } from '../stop-gift-search/stop-gift-search';
@@ -28,7 +30,8 @@ import { WishPanel } from '../wish-panel/wish-panel';
  * the phase, the shortlist and the wish list of the recipient. On a phone the wish list opens over the page; on desktop
  * it stands next to the shortlist. From buying on, the gift and who buys what take the place of the shortlist (sc-3652).
  * The owner can stop the search at the bottom of the page (sc-3731). A participant can link the group chat of the
- * participants (sc-3668); everyone then gets a button to it.
+ * participants (sc-3668); everyone then gets a button to it. Every participant can change the occasion, date and budget,
+ * and "Deelnemers" shows who searches along, where they can remove someone (sc-3771).
  */
 @Component({
   selector: 'gimmi-gift-search-page',
@@ -47,7 +50,7 @@ export class GiftSearchPage {
 
   private readonly giftSearchId = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('giftSearchId'))));
 
-  protected readonly icons = { back: faChevronLeft, invite: faUserPlus, chat: faComments, edit: faPen };
+  protected readonly icons = { back: faChevronLeft, invite: faUserPlus, chat: faComments, edit: faPen, participants: faUsers };
   protected readonly loading = this.session.searchResource.isLoading;
   protected readonly search = this.session.search;
   /** 404: the search does not exist or the viewer takes no part in it (the recipient never sees it). */
@@ -100,6 +103,16 @@ export class GiftSearchPage {
 
   protected invite(): void {
     this.modals.open(InviteForm, { injector: this.injector });
+  }
+
+  /** "Zoektocht wijzigen" (sc-3771): occasion, handover date and budget. */
+  protected edit(): void {
+    this.modals.open(EditGiftSearch, { injector: this.injector });
+  }
+
+  /** "Wie zoekt mee" (sc-3771): the participants, with removing someone when the viewer may. */
+  protected showParticipants(): void {
+    this.modals.open(ParticipantsDialog, { injector: this.injector });
   }
 
   /** "Groep koppelen" (sc-3668): paste, change or remove the link to the group chat. */
