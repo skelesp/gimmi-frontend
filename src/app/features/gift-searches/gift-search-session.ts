@@ -263,6 +263,20 @@ export class GiftSearchSession {
     return true;
   }
 
+  /**
+   * Follows the search or stops following it (sc-3787); the answer has no body, so the viewer's choice is shown at
+   * once. Following says what it brings.
+   */
+  async setFollowing(following: boolean): Promise<boolean> {
+    const id = this.requireId();
+    if (!(await this.done(following ? this.data.follow(id) : this.data.unfollow(id)))) return false;
+    this.change(this.searchResource, search => (search ? { ...search, viewer: { ...search.viewer, following } } : search));
+    if (following) {
+      this.notifications.showNotification('Je volgt deze zoektocht: vijf dagen voor de afgifte krijg je een herinnering.', 'success');
+    }
+    return true;
+  }
+
   /** Removes someone who searches along (sc-3771); the search is read again, with what they may do now. */
   async removeParticipant(participantId: string): Promise<boolean> {
     if (!(await this.done(this.data.removeParticipant(this.requireId(), participantId)))) return false;

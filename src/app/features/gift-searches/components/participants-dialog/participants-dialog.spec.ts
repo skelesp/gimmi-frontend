@@ -17,7 +17,7 @@ function threeOf(viewer: 'pa1' | 'pa2' = 'pa1', removeParticipant = true): GiftS
       { id: 'pa2', person: { id: 'tom', firstName: 'Tom', lastName: 'Mee' }, status: 'joined', role: 'member', joinedAt: '2026-12-08T11:00:00Z' },
       { id: 'pa3', person: null, email: 'an@example.com', status: 'invited', role: 'member', joinedAt: null }
     ],
-    viewer: { participantId: viewer, role: viewer === 'pa1' ? 'owner' : 'member', can: { ...search.viewer.can, removeParticipant } }
+    viewer: { ...search.viewer, participantId: viewer, role: viewer === 'pa1' ? 'owner' : 'member', can: { ...search.viewer.can, removeParticipant } }
   };
 }
 

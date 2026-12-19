@@ -7,7 +7,7 @@ import { NgbAlert } from '@ng-bootstrap/ng-bootstrap/alert';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap/modal';
 import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap/offcanvas';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
-import { faChevronLeft, faComments, faPen, faUserPlus, faUsers } from '@fortawesome/free-solid-svg-icons';
+import { faBell, faBellSlash, faChevronLeft, faComments, faPen, faUserPlus, faUsers } from '@fortawesome/free-solid-svg-icons';
 import { ApiProblem } from '../../../../core/api/api-problem';
 import { ProblemNotifier } from '../../../../core/api/problem-notifier';
 import { PageTitle } from '../../../../core/page-title';
@@ -31,7 +31,8 @@ import { WishPanel } from '../wish-panel/wish-panel';
  * it stands next to the shortlist. From buying on, the gift and who buys what take the place of the shortlist (sc-3652).
  * The owner can stop the search at the bottom of the page (sc-3731). A participant can link the group chat of the
  * participants (sc-3668); everyone then gets a button to it. Every participant can change the occasion, date and budget,
- * and "Deelnemers" shows who searches along, where they can remove someone (sc-3771).
+ * and "Deelnemers" shows who searches along, where they can remove someone (sc-3771). A participant who did not choose yet
+ * is asked whether they follow the search, and can change it later (sc-3787).
  */
 @Component({
   selector: 'gimmi-gift-search-page',
@@ -50,7 +51,7 @@ export class GiftSearchPage {
 
   private readonly giftSearchId = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('giftSearchId'))));
 
-  protected readonly icons = { back: faChevronLeft, invite: faUserPlus, chat: faComments, edit: faPen, participants: faUsers };
+  protected readonly icons = { back: faChevronLeft, invite: faUserPlus, chat: faComments, edit: faPen, participants: faUsers, follow: faBell, unfollow: faBellSlash };
   protected readonly loading = this.session.searchResource.isLoading;
   protected readonly search = this.session.search;
   /** 404: the search does not exist or the viewer takes no part in it (the recipient never sees it). */
@@ -118,6 +119,11 @@ export class GiftSearchPage {
   /** "Groep koppelen" (sc-3668): paste, change or remove the link to the group chat. */
   protected linkGroupChat(): void {
     this.modals.open(GroupChatForm, { injector: this.injector });
+  }
+
+  /** Follow the search, or stop following it (sc-3787). */
+  protected follow(following: boolean): void {
+    void this.session.setFollowing(following);
   }
 
   /** "Zoektocht stopzetten" (sc-3731): only the owner, asks first. */
