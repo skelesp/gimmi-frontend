@@ -266,7 +266,7 @@ export class GiftSearchSession {
   /** Removes someone who searches along (sc-3771); the search is read again, with what they may do now. */
   async removeParticipant(participantId: string): Promise<boolean> {
     if (!(await this.done(this.data.removeParticipant(this.requireId(), participantId)))) return false;
-    this.searchResource.reload();
+    this.refresh(this.searchResource);
     return true;
   }
 
