@@ -19,6 +19,11 @@
           }
         </p>
       </div>
+      @if (search.viewer.can.update) {
+        <button type="button" class="btn btn-link btn-sm edit" (click)="edit()">
+          <fa-icon [icon]="icons.edit"></fa-icon> Wijzigen
+        </button>
+      }
     </header>
 
     <section class="participants-row" aria-labelledby="participants-label">
@@ -49,6 +54,11 @@
             } @else {
               <fa-icon [icon]="icons.chat"></fa-icon> Groep koppelen
             }
+          </button>
+        }
+        @if (search.participants.length > 1) {
+          <button type="button" class="btn btn-link btn-sm" (click)="showParticipants()">
+            <fa-icon [icon]="icons.participants"></fa-icon> Deelnemers
           </button>
         }
         @if (search.viewer.can.invite) {

@@ -23,7 +23,7 @@ export function giftSearch(overrides: Partial<GiftSearch> = {}): GiftSearch {
     viewer: {
       participantId: 'pa1',
       role: 'owner',
-      can: { update: true, delete: true, invite: true, addIdea: true, vote: false, choose: false, reopenChoice: false, handOver: false }
+      can: { update: true, delete: true, invite: true, removeParticipant: true, addIdea: true, vote: false, choose: false, reopenChoice: false, handOver: false }
     },
     ...overrides
   };
@@ -108,6 +108,8 @@ export function fakeSession(search: GiftSearch | null = giftSearch()) {
     vote: vi.fn().mockName('GiftSearchSession.vote').mockResolvedValue(undefined),
     invite: vi.fn().mockName('GiftSearchSession.invite').mockResolvedValue(true),
     setGroupChat: vi.fn().mockName('GiftSearchSession.setGroupChat').mockResolvedValue(true),
+    updateDetails: vi.fn().mockName('GiftSearchSession.updateDetails').mockResolvedValue(true),
+    removeParticipant: vi.fn().mockName('GiftSearchSession.removeParticipant').mockResolvedValue(true),
     reloadAll: vi.fn().mockName('GiftSearchSession.reloadAll'),
     select: vi.fn().mockName('GiftSearchSession.select').mockResolvedValue(true),
     selectOnly: vi.fn().mockName('GiftSearchSession.selectOnly').mockResolvedValue(true),

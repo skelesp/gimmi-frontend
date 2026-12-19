@@ -1,7 +1,7 @@
 import { apiWish } from '../wishes/wish.testing';
 import { giftIdea } from './gift-search.testing';
 import {
-  budgetCombinations, daysUntil, daysUntilText, dutchDay, isLocked, eurosToCents, isRunning, occasionLabel, occasionOptions, otherSearchesText, participantInitials,
+  budgetCombinations, centsToEuros, daysUntil, daysUntilText, dutchDay, isLocked, eurosToCents, isRunning, occasionLabel, occasionOptions, otherSearchesText, participantInitials,
   participantName, phaseLabel, recipientFirstName, recipientName
 } from './gift-search';
 
@@ -37,6 +37,13 @@ describe('gift-search helpers', () => {
     expect(recipientFirstName(onGimmi)).toBe('Jan');
     expect(recipientName(without)).toBe('Lotte Wouters');
     expect(recipientFirstName(without)).toBe('Lotte');
+  });
+
+  it('centsToEuros: whole euros without decimals, else with a comma; back to the same cents', () => {
+    expect(centsToEuros(20000)).toBe('200');
+    expect(centsToEuros(14950)).toBe('149,50');
+    expect(centsToEuros(5)).toBe('0,05');
+    expect(eurosToCents(centsToEuros(14950))).toBe(14950);
   });
 
   it('eurosToCents: whole euros, a comma or a point, at most 2 decimals', () => {

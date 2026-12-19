@@ -65,7 +65,8 @@ describe('GiftSearchSession', () => {
       cancelPurchase: vi.fn().mockName('cancelPurchase').mockReturnValue(of(undefined)),
       handOver: vi.fn().mockName('handOver'),
       delete: vi.fn().mockName('delete').mockReturnValue(of(undefined)),
-      update: vi.fn().mockName('update')
+      update: vi.fn().mockName('update'),
+      removeParticipant: vi.fn().mockName('removeParticipant').mockReturnValue(of(undefined))
     };
     notifications = { showNotification: vi.fn().mockName('Notifications.showNotification') };
     problems = { show: vi.fn().mockName('ProblemNotifier.show') };
@@ -386,6 +387,36 @@ describe('GiftSearchSession', () => {
       expect(session.search()?.phase).toBe('handed-over');
       data.handOver.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
       expect(await session.handOver()).toBe(false);
+    });
+  });
+
+  describe('updateDetails and removeParticipant (sc-3771)', () => {
+    it('updateDetails: sends the change and shows the answer at once', async () => {
+      const changed = giftSearch({ occasion: 'christmas', budget: null });
+      data.update.mockReturnValue(of(changed));
+      expect(await session.updateDetails({ occasion: 'christmas', budget: null })).toBe(true);
+      expect(data.update).toHaveBeenCalledWith('gs1', { occasion: 'christmas', budget: null });
+      expect(session.search()).toEqual(changed);
+    });
+
+    it('updateDetails that fails: false, the search stays as it was', async () => {
+      data.update.mockReturnValue(throwError(() => problem('gift-search-phase', 409)));
+      expect(await session.updateDetails({ budget: null })).toBe(false);
+      expect(session.search()).toEqual(giftSearch());
+      expect(problems.show).toHaveBeenCalled();
+    });
+
+    it('removeParticipant: deletes and reads the search again', async () => {
+      expect(await session.removeParticipant('pa2')).toBe(true);
+      expect(data.removeParticipant).toHaveBeenCalledWith('gs1', 'pa2');
+      expect(search.reload).toHaveBeenCalled();
+    });
+
+    it('removeParticipant of the owner (403): only told', async () => {
+      data.removeParticipant.mockReturnValue(throwError(() => problem('owner-not-removable', 403)));
+      expect(await session.removeParticipant('pa1')).toBe(false);
+      expect(problems.show).toHaveBeenCalledWith(expect.objectContaining({ code: 'owner-not-removable' }));
+      expect(search.reload).not.toHaveBeenCalled();
     });
   });
 

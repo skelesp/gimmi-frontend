@@ -39,6 +39,11 @@
   margin-left: auto;
 }
 
+.edit {
+  flex: none;
+  min-height: 44px;
+}
+
 .avatars {
   display: flex;
   margin: 0;

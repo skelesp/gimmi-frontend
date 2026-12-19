@@ -255,6 +255,21 @@ export class GiftSearchSession {
     return true;
   }
 
+  /** "Zoektocht wijzigen" (sc-3771): the occasion, handover date or budget. Shows the answer at once. */
+  async updateDetails(change: Pick<Schema<'GiftSearchUpdate'>, 'occasion' | 'handoverDate' | 'budget'>): Promise<boolean> {
+    const updated = await this.run(this.data.update(this.requireId(), change));
+    if (!updated) return false;
+    this.searchResource.value.set(updated);
+    return true;
+  }
+
+  /** Removes someone who searches along (sc-3771); the search is read again, with what they may do now. */
+  async removeParticipant(participantId: string): Promise<boolean> {
+    if (!(await this.done(this.data.removeParticipant(this.requireId(), participantId)))) return false;
+    this.searchResource.reload();
+    return true;
+  }
+
   /**
    * "Zoektocht stopzetten" (sc-3731): the search is deleted, its reservation lapses. `true` when it went well; the page
    * then leaves, as the search no longer exists.

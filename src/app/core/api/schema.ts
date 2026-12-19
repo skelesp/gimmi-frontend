@@ -730,7 +730,8 @@ export interface paths {
         post?: never;
         /**
          * Remove a participant
-         * @description Every participant may remove another participant, except the owner (403 `owner-not-removable`). To leave the search yourself,
+         * @description Every participant may remove another participant (`viewer.can.removeParticipant`) until the search is
+         *     `handed-over` (409 `gift-search-phase`), except the owner (403 `owner-not-removable`). To leave the search yourself,
          *     use `DELETE /gift-searches/{giftSearchId}/membership`. The ideas, votes and purchases of the removed
          *     participant stay; their hidden wishes go.
          */
@@ -2127,6 +2128,8 @@ export interface components {
                 delete: boolean;
                 /** @description `POST …/participants`: every participant, until `handed-over`. */
                 invite: boolean;
+                /** @description `DELETE …/participants/{participantId}`: every participant, until `handed-over`; never the owner (403 `owner-not-removable`). */
+                removeParticipant: boolean;
                 /** @description `POST …/ideas`, hiding wishes and ticking ideas: in `choosing`. */
                 addIdea: boolean;
                 /** @description `PUT …/ideas/{ideaId}/vote`: in `choosing`, with at least 2 `joined` participants. */
@@ -4175,6 +4178,15 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            /** @description `gift-search-phase`: the search is handed over. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     leaveGiftSearch: {

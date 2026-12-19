@@ -153,4 +153,12 @@ export class GiftSearchesData {
   invite(giftSearchId: string, who: { personId: string } | { email: string }): Observable<Schema<'GiftSearchParticipant'>> {
     return this.api.post('/gift-searches/{giftSearchId}/participants', { path: { giftSearchId }, body: who });
   }
+
+  /**
+   * Removes someone who searches along (sc-3771): every participant may, until handed over, never the owner. Their ideas,
+   * votes and purchases stay.
+   */
+  removeParticipant(giftSearchId: string, participantId: string): Observable<void> {
+    return this.api.delete('/gift-searches/{giftSearchId}/participants/{participantId}', { path: { giftSearchId, participantId } });
+  }
 }
