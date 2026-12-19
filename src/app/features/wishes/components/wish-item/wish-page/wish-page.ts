@@ -1,6 +1,6 @@
-import { Component, ChangeDetectionStrategy, ChangeDetectorRef, effect, inject } from '@angular/core';
+import { Component, ChangeDetectionStrategy, ChangeDetectorRef, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs/operators';
 import { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { faCalendarPlus, faCheck, faComment, faExpand, faExternalLinkAlt, faGift, faListAlt, faPaintBrush } from '@fortawesome/free-solid-svg-icons';
@@ -18,6 +18,10 @@ import { FullNamePipe } from 'src/app/shared/pipes/full-name-pipe';
 import { EurosPipe } from '../../../pipes/euros-pipe';
 import { wishUrl } from '../../../wish';
 
+/**
+ * The page of one wish (`/wishes/:wishId`). With `?feedback=1`, the link in the mail "Tevreden met je cadeau?"
+ * (sc-3791), the recipient of a received wish gets the feedback window at once; anyone else just sees the page.
+ */
 @Component({
     selector: 'gimmi-wish-page',
     templateUrl: './wish-page.html',
@@ -29,6 +33,7 @@ export class WishPage extends WishItem {
   protected route = inject(ActivatedRoute);
   private changeDetector = inject(ChangeDetectorRef);
   private pageTitle = inject(PageTitle);
+  private router = inject(Router);
 
   wishID: string;
   get url(): string | null { return wishUrl(this.wish); }
@@ -42,6 +47,9 @@ export class WishPage extends WishItem {
   doneIcon: IconDefinition = faCheck;
 
   private readonly wishId = toSignal(this.route.paramMap.pipe(map(params => params.get('wishId'))));
+  private readonly feedbackAsked = toSignal(this.route.queryParamMap.pipe(map(params => params.has('feedback'))), { initialValue: false });
+  /** The window of `?feedback` opens once, also when the wish changes afterwards (the feedback is saved). */
+  private feedbackHandled = false;
   readonly loading = this.wishService.selectedLoading;
 
   constructor() {
@@ -55,6 +63,16 @@ export class WishPage extends WishItem {
         this.pageTitle.set(this.wish.title);
       }
       this.changeDetector.markForCheck();
+    });
+    effect(() => {
+      const wish = this.wishService.selectedWish();
+      if (!this.feedbackAsked() || this.feedbackHandled || !wish || wish.id !== this.wishId()) return;
+      this.feedbackHandled = true;
+      untracked(() => {
+        // Only the recipient of a received wish can give feedback; the button of the page says the same.
+        if (this.presentation().CTAbutton === this.CTAbuttonConfigs.feedback) this.giveFeedback();
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { feedback: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      });
     });
   }
 
