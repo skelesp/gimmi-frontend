@@ -88,4 +88,18 @@ describe('PersonPicker', () => {
     expect(picker.rowText({ notFound: 'lotte@example.com' })).toBe('Nodig lotte@example.com uit');
     expect(picker.rowText({ notFound: 'Lotte' })).toBe('Niemand gevonden voor “Lotte”');
   });
+
+  // The row is active (white on blue) as soon as the list opens: a colour of its own is unreadable there (sc-3796).
+  it('the last row takes the colour of the list', async () => {
+    people.search.mockReturnValue(of([]));
+    const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+    input.value = 'Lotte';
+    input.dispatchEvent(new Event('input'));
+    const row = await vi.waitFor(() => {
+      const found = document.querySelector('ngb-typeahead-window .dropdown-item.active');
+      expect(found?.textContent).toContain('Niemand gevonden voor “Lotte”');
+      return found!;
+    });
+    expect(row.querySelector('[class*="text-"]')).toBeNull();
+  });
 });

@@ -2,7 +2,7 @@
   @if (row.notFound === undefined) {
     <ngb-highlight [result]="row.fullName" [term]="term"></ngb-highlight>
   } @else {
-    <span class="text-danger">{{ rowText(row) }}</span>
+    <span>{{ rowText(row) }}</span>
   }
 </ng-template>
 
