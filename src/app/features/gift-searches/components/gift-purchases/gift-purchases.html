@@ -47,9 +47,9 @@
                 <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="session.busy()" (click)="takeOn(idea)">Ik koop het</button>
               } @else if (!idea.purchase.bought) {
                 <button type="button" class="btn btn-danger btn-sm" [disabled]="session.busy()" (click)="bought(idea)">Gekocht</button>
-                <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Annuleren</button>
+                <button type="button" class="btn btn-quiet btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Annuleren</button>
               } @else {
-                <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Aankoop annuleren</button>
+                <button type="button" class="btn btn-quiet btn-sm" [disabled]="session.busy()" (click)="cancel(idea)">Aankoop annuleren</button>
               }
             </div>
           }

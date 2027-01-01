@@ -20,7 +20,7 @@
         </p>
       </div>
       @if (search.viewer.can.update) {
-        <button type="button" class="btn btn-link btn-sm edit" (click)="edit()">
+        <button type="button" class="btn btn-quiet btn-sm edit" (click)="edit()">
           <fa-icon [icon]="icons.edit"></fa-icon> Wijzigen
         </button>
       }
@@ -47,7 +47,7 @@
           </a>
         }
         @if (search.viewer.can.update) {
-          <button type="button" class="btn btn-link btn-sm" (click)="linkGroupChat()"
+          <button type="button" class="btn btn-quiet btn-sm" (click)="linkGroupChat()"
             [attr.aria-label]="search.groupChatUrl ? 'Link naar het groepsgesprek wijzigen' : null">
             @if (search.groupChatUrl) {
               <fa-icon [icon]="icons.edit"></fa-icon>
@@ -57,21 +57,21 @@
           </button>
         }
         @if (search.participants.length > 1) {
-          <button type="button" class="btn btn-link btn-sm" (click)="showParticipants()">
+          <button type="button" class="btn btn-quiet btn-sm" (click)="showParticipants()">
             <fa-icon [icon]="icons.participants"></fa-icon> Deelnemers
           </button>
         }
         @if (search.viewer.can.invite) {
-          <button type="button" class="btn btn-link btn-sm" (click)="invite()">
+          <button type="button" class="btn btn-quiet btn-sm" (click)="invite()">
             <fa-icon [icon]="icons.invite"></fa-icon> Uitnodigen
           </button>
         }
         @if (search.viewer.following === true) {
-          <button type="button" class="btn btn-link btn-sm" (click)="follow(false)">
+          <button type="button" class="btn btn-quiet btn-sm" (click)="follow(false)">
             <fa-icon [icon]="icons.unfollow"></fa-icon> Niet meer volgen
           </button>
         } @else if (search.viewer.following === false) {
-          <button type="button" class="btn btn-link btn-sm" (click)="follow(true)">
+          <button type="button" class="btn btn-quiet btn-sm" (click)="follow(true)">
             <fa-icon [icon]="icons.follow"></fa-icon> Volgen
           </button>
         }

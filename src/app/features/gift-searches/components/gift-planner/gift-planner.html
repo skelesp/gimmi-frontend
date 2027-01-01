@@ -35,7 +35,7 @@
     @if (finished().length) {
       <section aria-labelledby="finished-label">
         <h2 class="visually-hidden" id="finished-label">Afgerond</h2>
-        <button type="button" class="btn btn-link fold" [attr.aria-expanded]="showFinished()" aria-controls="finished-list"
+        <button type="button" class="btn fold" [attr.aria-expanded]="showFinished()" aria-controls="finished-list"
           (click)="showFinished.set(!showFinished())">
           <fa-icon [icon]="showFinished() ? icons.unfolded : icons.folded"></fa-icon>
           Afgerond ({{ finished().length }})

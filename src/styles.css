@@ -26,6 +26,36 @@ a.btn:hover, .btn:hover, .nav-link:hover, .navbar-brand:hover, .dropdown-item:ho
 /* Een knop die eruitziet als een gewoon icoon of tekst (sc-3324): voor klikbare iconen, zodat ze met het toetsenbord en een schermlezer bruikbaar zijn. */
 .icon-button { background: none; border: 0; padding: 0; color: inherit; line-height: inherit; cursor: pointer; }
 
+/* A quiet action next to the red main buttons (sc-3799): a grey pill like the chips, with the pink of the avatars on hover. */
+.btn-quiet {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-bg: var(--bs-secondary-bg);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--bs-danger-text-emphasis);
+  --bs-btn-hover-bg: var(--bs-danger-bg-subtle);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-color: var(--bs-danger-text-emphasis);
+  --bs-btn-active-bg: var(--bs-danger-border-subtle);
+  --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-bg: var(--bs-secondary-bg);
+  --bs-btn-disabled-border-color: transparent;
+  --bs-btn-focus-shadow-rgb: var(--bs-danger-rgb);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 34px;
+  padding-inline: 0.75rem;
+  border-radius: 999px;
+}
+.btn-quiet fa-icon { color: var(--bs-danger); }
+.btn-quiet:hover fa-icon, .btn-quiet:active fa-icon { color: inherit; }
+/* Large enough to tap. */
+@media (pointer: coarse) {
+  .btn-quiet { min-height: 44px; }
+}
+
 /* The wish list of a gift search on a phone (sc-3644): a panel from below over the full screen. */
 .offcanvas.offcanvas-bottom.wish-panel {
   height: 100dvh;

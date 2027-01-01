@@ -16,13 +16,13 @@
             <div class="fw-semibold">{{ person.firstName }} {{ person.lastName }}</div>
             <div class="text-muted small">Op Gimmi</div>
           </div>
-          <button type="button" class="btn btn-link btn-sm" (click)="changeRecipient()">Wijzig</button>
+          <button type="button" class="btn btn-quiet btn-sm" (click)="changeRecipient()">Wijzig</button>
         </div>
       } @else if (withoutAccount()) {
         <div class="card without-account">
           <div class="d-flex justify-content-between align-items-center">
             <strong>Iemand zonder Gimmi</strong>
-            <button type="button" class="btn btn-link btn-sm" (click)="changeRecipient()">Zoek op Gimmi</button>
+            <button type="button" class="btn btn-quiet btn-sm" (click)="changeRecipient()">Zoek op Gimmi</button>
           </div>
           <div>
             <label class="form-label" for="recipientName">Naam</label>
