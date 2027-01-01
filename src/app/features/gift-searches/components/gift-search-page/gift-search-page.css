@@ -35,13 +35,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .edit {
   flex: none;
-  min-height: 44px;
+  align-self: center;
 }
 
 .avatars {

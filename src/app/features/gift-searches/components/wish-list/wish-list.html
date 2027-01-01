@@ -43,7 +43,7 @@
         <li class="wish-card">
           <gimmi-thumb [image]="wish.image" [size]="120" />
           <span class="card-title">{{ wish.title }}</span>
-          <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="unhide(wish)">Terugzetten</button>
+          <button type="button" class="btn btn-quiet btn-sm" [disabled]="session.busy()" (click)="unhide(wish)">Terugzetten</button>
         </li>
       }
     </ul>
@@ -99,7 +99,7 @@
         <li class="row-wish">
           <gimmi-thumb [image]="wish.image" [size]="48" />
           <span class="row-text"><span class="row-title">{{ wish.title }}</span></span>
-          <button type="button" class="btn btn-link btn-sm" [disabled]="session.busy()" (click)="unhide(wish)">
+          <button type="button" class="btn btn-quiet btn-sm" [disabled]="session.busy()" (click)="unhide(wish)">
             <fa-icon [icon]="icons.back"></fa-icon> Terugzetten
           </button>
         </li>

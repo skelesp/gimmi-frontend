@@ -26,6 +26,6 @@
     }
   </span>
   @if (session.hidden().length > 0) {
-    <button type="button" class="btn btn-link btn-sm" (click)="mode.set('list')">Niet nu ({{ session.hidden().length }})</button>
+    <button type="button" class="btn btn-quiet btn-sm" (click)="mode.set('list')">Niet nu ({{ session.hidden().length }})</button>
   }
 </div>
